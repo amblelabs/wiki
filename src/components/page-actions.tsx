@@ -1,6 +1,7 @@
 'use client';
+
 import { type ComponentProps, useMemo, useState } from 'react';
-import { Check, ChevronDown, Copy, ExternalLinkIcon, TextIcon } from 'lucide-react';
+import { ChevronDown, ExternalLinkIcon, TextIcon, SquarePen } from 'lucide-react';
 import { cn } from 'cn';
 import { Popover, PopoverTrigger, PopoverContent } from 'fumadocs-ui/components/ui/popover';
 import { buttonVariants } from '@/components/ui/button';
@@ -68,6 +69,7 @@ export function ViewOptionsPopover({
       {
         title: t('Open in Editor'),
         href: withBasePath("/editor?path=" + pathname),
+        icon: <SquarePen />,
       },
     ].filter((v) => !!v);
   }, [githubUrl, markdownUrl, pathname, t, pageUrlProp]);
