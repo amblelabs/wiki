@@ -35,6 +35,11 @@ async function magic<T extends Record<string, Category>>(
     const relativePath = "src/assets/" + inp.icon;
     const imageModule = images['/' + relativePath];
 
+    if (!imageModule) {
+      console.warn('No image', relativePath);
+      continue;
+    }
+
     out[key] = {
       relativePath: relativePath,
       icon: imageModule.default,
