@@ -12,8 +12,8 @@ import { DevTools } from "@c15t/dev-tools/react";
 
 const scripts = [
   umamiAnalytics({
-    websiteId: "89e95c32-f725-4cc8-adc0-b3f62f1f2c83", // Replace with your Umami Website ID
-    scriptUrl: "https://stats.amblelabs.dev", // Uncomment if self-hosting
+    websiteId: "89e95c32-f725-4cc8-adc0-b3f62f1f2c83",
+    scriptUrl: "https://stats.amblelabs.dev/script.js",
   }),
 ];
 
