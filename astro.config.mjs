@@ -5,7 +5,6 @@ import fumadocs from '@fumadocs/astro';
 
 export default defineConfig({
   site: 'https://wiki.amblelabs.dev',
-  base: '/wiki',
   // trailingSlash: 'never',
   integrations: [
     fumadocs({
