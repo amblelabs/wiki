@@ -1,4 +1,4 @@
-import type { APIRoute, GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import type { APIRoute, GetStaticPaths } from 'astro';
 import { getPageContentCacheKey, source } from '@/lib/source';
 import { appName, ogData } from '@/lib/shared';
 import { generateOGImage } from '@/components/og';
@@ -14,21 +14,29 @@ export const getStaticPaths = (() =>
         lang: lang === i18n.defaultLanguage ? undefined : lang,
         slug: decodeURI(page.slugs.join('/')) || undefined,
       },
-      props: { page },
+      props: {
+        title: page.data.title,
+        description: page.data.description ?? '',
+        category: page.slugs[0] ?? '',
+      },
       cacheKey: getPageContentCacheKey(page.path, lang),
     })),
   )) satisfies GetStaticPaths;
 
 const cache: Record<string, Buffer> = {};
 
-export const GET: APIRoute<InferGetStaticPropsType<typeof getStaticPaths>> = async ({
-  props: { page },
-}) => {
-  const meta = ogData[page.slugs[0] as keyof typeof ogData] ?? ogData.common;
+type OGProps = {
+  title: string;
+  description: string;
+  category: string;
+};
+
+export const GET: APIRoute<OGProps> = async ({ props }) => {
+  const meta = ogData[props.category as keyof typeof ogData] ?? ogData.common;
   const buffer = cache[meta.relativePath] = cache[meta.relativePath] ?? await readFile(meta.relativePath);
   return generateOGImage({
-    title: page.data.title,
-    description: page.data.description,
+    title: props.title,
+    description: props.description,
     site: meta.name,
     type: appName,
     color: '#ad5602',

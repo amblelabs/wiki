@@ -16,6 +16,7 @@ export default defineConfig({
   ],
   experimental: {
     incrementalBuild: true,
+    parallelPrerender: true,
   },
   vite: {
     plugins: [tailwindcss()],
