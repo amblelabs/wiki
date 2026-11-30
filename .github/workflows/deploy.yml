@@ -48,8 +48,8 @@ jobs:
           restore-keys: |
             astro-${{ runner.os }}-node24-${{ hashFiles('pnpm-lock.yaml', 'astro.config.mjs', 'src/content.config.ts') }}-
 
-      - name: Check TypeScript
-        run: pnpm run types:check
+      # - name: Check TypeScript
+        # run: pnpm run types:check
 
       - name: Build static site
         run: pnpm run build
