@@ -270,6 +270,18 @@ function EditorDocumentPage({ document }: { document: EditorDocument }) {
     if (descriptionMeta) descriptionMeta.content = description;
   }, [title, description]);
 
+  useEffect(() => {
+    if (!dirty) return;
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [dirty]);
+
   const media = useMemo(
     () => ({
       // This editor is a local preview; it does not have a file-upload endpoint.
