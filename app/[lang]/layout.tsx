@@ -4,7 +4,6 @@ import "@/app/global.css";
 import { RootProvider } from "fumadocs-ui/provider/next";
 import SearchDialog from "@/components/search";
 import { i18nUI } from "@/lib/layout.shared";
-import { Analytics } from "@/components/analytics";
 
 import { ConsentManager } from "@/components/consent-manager";
 
@@ -25,7 +24,6 @@ export default async function Layout({
           <RootProvider search={{ SearchDialog }} i18n={i18nUI.provider(lang)}>
             {children}
           </RootProvider>
-          <Analytics />
         </ConsentManager>
       </body>
     </html>
