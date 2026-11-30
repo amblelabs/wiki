@@ -1,6 +1,6 @@
 {
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-25.11";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
     systems.url = "github:nix-systems/default";
   };
@@ -14,8 +14,9 @@
         ];
 
         buildInputs = with pkgs; [
-            bun
-            stdenv.cc.cc
+          # bun
+          nodejs
+          pnpm
         ];
       in {
         devShells.default = pkgs.mkShell {

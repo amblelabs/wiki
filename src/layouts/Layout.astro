@@ -1,0 +1,51 @@
+---
+import { ClientRouter } from "astro:transitions";
+import "@/styles/global.css";
+
+import { cn } from "cn";
+import { ogData } from "@/lib/shared";
+import { i18n } from "@/lib/i18n";
+
+interface Props {
+    title: string;
+    description?: string;
+    image?: string;
+    lang?: string;
+}
+
+const { title, description, image, lang = i18n.defaultLanguage } = Astro.props;
+const htmlLang = lang === "cn" ? "zh-CN" : lang;
+const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
+
+export function getSection(path: string | undefined) {
+    if (!path) return "amble";
+
+    const [dir] = path.split("/", 1);
+    if (!dir) return "amble";
+
+    return ogData[dir as keyof typeof ogData]?.theme ?? "amble";
+}
+
+const category = Astro.params.category;
+const mode = "theme-" + getSection(category);
+---
+
+<html lang={htmlLang} transition:animate="none">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="icon" type="image/x-icon" href={`${basePath}/favicon.ico`} />
+        <title>{title}</title>
+        {description && <meta name="description" content={description} />}
+        {image && <meta property="og:image" content={image} />}
+        <ClientRouter />
+        <script
+            defer
+            src="https://stats.amblelabs.dev/script.js"
+            data-website-id="a4a10ea7-af24-436a-9973-03bfdd78c0b9"
+        />
+    </head>
+    <body class={cn(mode, "flex flex-col min-h-screen")}>
+        <slot />
+    </body>
+</html>

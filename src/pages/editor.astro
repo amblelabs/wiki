@@ -1,0 +1,35 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import EditorPage from "@/components/editor-page";
+import { source } from "@/lib/source";
+import { i18n } from "@/lib/i18n";
+import type { SerializedPageTree } from "fumadocs-core/source/client";
+
+const lang = i18n.defaultLanguage;
+const trees = Object.fromEntries(
+    await Promise.all(
+        i18n.languages.map(
+            async (locale) =>
+                [
+                    locale,
+                    await source.serializePageTree(source.getPageTree(locale)),
+                ] as const,
+        ),
+    ),
+) as Record<string, SerializedPageTree>;
+const pathname = Astro.url.pathname.replace(/\/+$/, "") || "/";
+---
+
+<Layout
+    title="Wiki Editor"
+    description="Edit a Markdown document from the wiki."
+    lang={lang}
+>
+    <EditorPage
+        client:only="react"
+        trees={trees}
+        lang={lang}
+        pathname={pathname}
+        params={Astro.params}
+    />
+</Layout>

@@ -5,11 +5,10 @@
     "componentsDir": "./components",
     "layoutDir": "./layouts",
     "cssDir": "./styles",
-    "libDir": "./lib",
-    "utils": "./lib/utils"
+    "libDir": "./lib"
   },
-  "baseDir": "",
+  "baseDir": "src",
   "uiLibrary": "base-ui",
-  "framework": "next",
+  "framework": "astro",
   "commands": {}
 }
