@@ -137,6 +137,39 @@ async function getEditorDirectoryManifest(directory: string): Promise<EditorDire
   return payload as EditorDirectoryManifest;
 }
 
+async function getEditorFilesRecursively(manifest: EditorDirectoryManifest): Promise<string[]> {
+  const files: string[] = [];
+
+  async function visit(currentManifest: EditorDirectoryManifest, relativeDirectory: string) {
+    const childDirectories: Promise<void>[] = [];
+
+    for (const entry of currentManifest.entries) {
+      const relativePath = relativeDirectory
+        ? `${relativeDirectory}/${entry.name}`
+        : entry.name;
+
+      if (entry.type === 'file') {
+        files.push(`./${relativePath.replace(/\.(?:md|mdx)$/i, '')}`);
+        continue;
+      }
+
+      const childDirectory = currentManifest.directory
+        ? `${currentManifest.directory}/${entry.name}`
+        : entry.name;
+      childDirectories.push(
+        getEditorDirectoryManifest(childDirectory).then((childManifest) =>
+          visit(childManifest, relativePath),
+        ),
+      );
+    }
+
+    await Promise.all(childDirectories);
+  }
+
+  await visit(manifest, '');
+  return files.sort((a, b) => a.localeCompare(b));
+}
+
 function restoreEditorLocation() {
   const current = new URL(window.location.href);
   const authStatus = current.searchParams.get('auth');
@@ -339,14 +372,16 @@ function EditorDocumentPage({ document }: { document: EditorDocument }) {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [dirty]);
 
-  const files = useMemo(
-    () => ({
-      list: async () => document.directoryFiles.entries
-        .filter((entry) => entry.type === 'file')
-        .map((entry) => `./${entry.name}`),
-    }),
-    [document.directoryFiles],
-  );
+  const files = useMemo(() => {
+    let filesPromise: Promise<string[]> | undefined;
+
+    return {
+      list: () => {
+        filesPromise ??= getEditorFilesRecursively(document.directoryFiles);
+        return filesPromise;
+      },
+    };
+  }, [document.directoryFiles]);
 
   const media = useMemo(
     () => ({
