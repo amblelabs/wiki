@@ -34,7 +34,6 @@ interface EditorDocument {
   frontmatter: string | null;
   sha: string;
   assetDirectory: string;
-  directoryFiles: EditorDirectoryManifest;
   canWrite: boolean;
   login: string;
 }
@@ -47,15 +46,9 @@ interface EditorMetadata {
   assetDirectory: string;
 }
 
-interface EditorDirectoryEntry {
-  name: string;
-  type: 'file' | 'directory';
-  url?: string;
-}
-
 interface EditorDirectoryManifest {
-  directory: string;
-  entries: EditorDirectoryEntry[];
+  files: string[];
+  directories: string[];
 }
 
 type EditorState =
@@ -103,11 +96,12 @@ function normalizeContentPath(input: string) {
   return path;
 }
 
-function isEditorDirectoryEntry(value: unknown): value is EditorDirectoryEntry {
-  if (typeof value !== 'object' || value === null) return false;
-  if (!('name' in value) || typeof value.name !== 'string' || value.name.includes('/')) return false;
-  if (!('type' in value) || (value.type !== 'file' && value.type !== 'directory')) return false;
-  return !('url' in value) || typeof value.url === 'string';
+function isDirectoryName(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value !== '.' && value !== '..' && !value.includes('/');
+}
+
+function isMarkdownFileName(value: unknown): value is string {
+  return isDirectoryName(value) && /\.mdx?$/i.test(value);
 }
 
 async function getEditorDirectoryManifest(directory: string): Promise<EditorDirectoryManifest> {
@@ -125,11 +119,12 @@ async function getEditorDirectoryManifest(directory: string): Promise<EditorDire
   if (
     typeof payload !== 'object' ||
     payload === null ||
-    !('directory' in payload) ||
-    payload.directory !== directory ||
-    !('entries' in payload) ||
-    !Array.isArray(payload.entries) ||
-    !payload.entries.every(isEditorDirectoryEntry)
+    !('files' in payload) ||
+    !Array.isArray(payload.files) ||
+    !payload.files.every(isMarkdownFileName) ||
+    !('directories' in payload) ||
+    !Array.isArray(payload.directories) ||
+    !payload.directories.every(isDirectoryName)
   ) {
     throw new Error('The directory files response was invalid.');
   }
@@ -137,37 +132,53 @@ async function getEditorDirectoryManifest(directory: string): Promise<EditorDire
   return payload as EditorDirectoryManifest;
 }
 
-async function getEditorFilesRecursively(manifest: EditorDirectoryManifest): Promise<string[]> {
-  const files: string[] = [];
+function getRelativeEditorPath(fromDirectory: string, targetPath: string): string {
+  const from = fromDirectory ? fromDirectory.split('/') : [];
+  const target = targetPath.split('/');
+  let common = 0;
 
-  async function visit(currentManifest: EditorDirectoryManifest, relativeDirectory: string) {
-    const childDirectories: Promise<void>[] = [];
-
-    for (const entry of currentManifest.entries) {
-      const relativePath = relativeDirectory
-        ? `${relativeDirectory}/${entry.name}`
-        : entry.name;
-
-      if (entry.type === 'file') {
-        files.push(`./${relativePath.replace(/\.(?:md|mdx)$/i, '')}`);
-        continue;
-      }
-
-      const childDirectory = currentManifest.directory
-        ? `${currentManifest.directory}/${entry.name}`
-        : entry.name;
-      childDirectories.push(
-        getEditorDirectoryManifest(childDirectory).then((childManifest) =>
-          visit(childManifest, relativePath),
-        ),
-      );
-    }
-
-    await Promise.all(childDirectories);
+  while (common < from.length && common < target.length && from[common] === target[common]) {
+    common++;
   }
 
-  await visit(manifest, '');
-  return files.sort((a, b) => a.localeCompare(b));
+  const relative = [
+    ...from.slice(common).map(() => '..'),
+    ...target.slice(common),
+  ];
+  return relative[0] === '..' ? relative.join('/') : `./${relative.join('/')}`;
+}
+
+async function getEditorFilesRecursively(currentDirectory: string): Promise<string[]> {
+  const manifests = new Map<string, EditorDirectoryManifest>();
+
+  async function visit(directory: string) {
+    const manifest = await getEditorDirectoryManifest(directory);
+    manifests.set(directory, manifest);
+
+    await Promise.all(manifest.directories.map((child) =>
+      visit(directory ? `${directory}/${child}` : child),
+    ));
+  }
+
+  // Start at the docs root so suggestions include every page, not just descendants.
+  await visit('');
+
+  const orderedDirectories = [...manifests.keys()].sort((a, b) => {
+    if (a === currentDirectory) return -1;
+    if (b === currentDirectory) return 1;
+    return a.localeCompare(b);
+  });
+  const suggestions = new Set<string>();
+
+  for (const directory of orderedDirectories) {
+    for (const file of manifests.get(directory)!.files) {
+      const name = file.replace(/\.mdx?$/i, '');
+      const targetPath = directory ? `${directory}/${name}` : name;
+      suggestions.add(getRelativeEditorPath(currentDirectory, targetPath));
+    }
+  }
+
+  return [...suggestions];
 }
 
 function restoreEditorLocation() {
@@ -316,18 +327,9 @@ function resolveDocumentImage(src: string, document: EditorDocument) {
     );
     const resolvedSource = new URL(src, sourceBase);
     const assetKey = decodeURIComponent(resolvedSource.pathname.replace(/^\/+/, ''));
-    const directoryPrefix = document.assetDirectory
-      ? `${document.assetDirectory.replace(/^\/+|\/+$/g, '')}/`
-      : '';
-    const localAssetName = assetKey.startsWith(directoryPrefix)
-      ? assetKey.slice(directoryPrefix.length)
-      : '';
-    const localAsset = localAssetName && !localAssetName.includes('/')
-      ? document.directoryFiles.entries.find(
-          (entry) => entry.type === 'file' && entry.name === localAssetName,
-        )
-      : undefined;
-    const emittedAssetUrl = localAsset?.url ?? editorAssets[assetKey];
+    // The eagerly imported asset map covers images in every docs subdirectory;
+    // keep image paths out of the generated page-link manifests.
+    const emittedAssetUrl = editorAssets[assetKey];
 
     if (emittedAssetUrl) {
       return `${emittedAssetUrl}${resolvedSource.search}${resolvedSource.hash}`;
@@ -377,11 +379,11 @@ function EditorDocumentPage({ document }: { document: EditorDocument }) {
 
     return {
       list: () => {
-        filesPromise ??= getEditorFilesRecursively(document.directoryFiles);
+        filesPromise ??= getEditorFilesRecursively(document.assetDirectory);
         return filesPromise;
       },
     };
-  }, [document.directoryFiles]);
+  }, [document.assetDirectory]);
 
   const media = useMemo(
     () => ({
@@ -616,10 +618,7 @@ export default function EditorPage({ trees, lang, pathname, params }: EditorPage
           throw new Error(`Signed in as ${session.login || 'your GitHub account'}, but this account cannot read ${session.repository || 'the wiki repository'}.`);
         }
 
-        const [file, directoryFiles] = await Promise.all([
-          getEditorFile(metadata.path),
-          getEditorDirectoryManifest(metadata.assetDirectory),
-        ]);
+        const file = await getEditorFile(metadata.path);
         const parsed = splitFrontmatter(file.content, metadata.title, metadata.description);
         if (!cancelled) {
           setState({
@@ -634,7 +633,6 @@ export default function EditorPage({ trees, lang, pathname, params }: EditorPage
               frontmatter: parsed.frontmatter,
               sha: file.sha,
               assetDirectory: metadata.assetDirectory,
-              directoryFiles,
               canWrite: session.canWrite,
               login: session.login || 'GitHub user',
             },
