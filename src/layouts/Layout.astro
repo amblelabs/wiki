@@ -11,22 +11,21 @@ interface Props {
     description?: string;
     image?: string;
     lang?: string;
+    /** Resolved top-level documentation category used to select the page theme. */
+    category?: string;
 }
 
-const { title, description, image, lang = i18n.defaultLanguage } = Astro.props;
+const { title, description, image, lang = i18n.defaultLanguage, category } = Astro.props;
 const htmlLang = lang === "cn" ? "zh-CN" : lang;
 const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
 
-export function getTheme(path: string | undefined): Theme {
-    if (!path) return DEFAULT_THEME;
+export function getTheme(category: string | undefined): Theme {
+    if (!category) return DEFAULT_THEME;
 
-    const [dir] = path.split("/", 1);
-    if (!dir) return DEFAULT_THEME;
-
-    return ogData[dir as keyof typeof ogData]?.theme ?? DEFAULT_THEME;
+    return ogData[category as keyof typeof ogData]?.theme ?? DEFAULT_THEME;
 }
 
-const theme = getTheme(Astro.params.category);
+const theme = getTheme(category);
 const mode = `theme-${theme.name}`;
 ---
 

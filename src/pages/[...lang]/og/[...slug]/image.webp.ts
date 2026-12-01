@@ -42,7 +42,7 @@ export const GET: APIRoute<OGProps> = async ({ props }) => {
     type: appName,
     color: meta.theme.primary,
     bgColor: meta.theme.background,
-    textColor: '#e67300',
+    textColor: meta.theme.text,
     data: buffer,
   });
 };

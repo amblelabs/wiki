@@ -56,6 +56,7 @@ const pageTree = await source.serializePageTree(source.getPageTree(lang));
     description={page.data.description}
     image={getPageImageUrl(page).url}
     lang={isTranslated ? lang : i18n.defaultLanguage}
+    category={category}
 >
     <Docs
         client:load

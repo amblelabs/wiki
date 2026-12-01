@@ -26,12 +26,14 @@ export type Theme = {
   name: string;
   primary: string;
   background: string;
+  text: string;
 };
 
 export const DEFAULT_THEME: Theme = {
   name: 'amble',
   primary: '#ad5602',
   background: '#452201',
+  text: '#e67300',
 }
 
 type Wrapped = { relativePath: string, icon: ImageMetadata, name: string; theme: Theme; };
@@ -79,6 +81,7 @@ export const ogData = await magic({
       name: "brightest-day",
       primary: '#02ad19',
       background: '#01451e',
+      text: '#00e608',
     },
   },
   k9: {
@@ -87,7 +90,8 @@ export const ogData = await magic({
     theme: {
       name: "k9",
       primary: '#0210ad',
-      background: '#011745'
+      background: '#011745',
+      text: '#0000e6',
     }
   },
   stargate: {
@@ -97,6 +101,7 @@ export const ogData = await magic({
       name: "stargate",
       primary: '#7402ad',
       background: '#310145',
+      text: '#a100e6',
     }
   },
   'weeping-angels': {
@@ -106,6 +111,7 @@ export const ogData = await magic({
       name: "wa",
       primary: '#575757',
       background: '#242424',
+      text: '#737373',
     }
   },
   common: { icon: "logo.png", name: "AmbleLabs" },
