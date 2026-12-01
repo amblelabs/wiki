@@ -101,7 +101,9 @@ function isDirectoryName(value: unknown): value is string {
 }
 
 function isMarkdownFileName(value: unknown): value is string {
-  return isDirectoryName(value) && /\.mdx?$/i.test(value);
+  return isDirectoryName(value) &&
+    /\.mdx?$/i.test(value) &&
+    !/\.[a-z]{2}\.mdx?$/.test(value);
 }
 
 async function getEditorDirectoryManifest(directory: string): Promise<EditorDirectoryManifest> {
@@ -132,23 +134,63 @@ async function getEditorDirectoryManifest(directory: string): Promise<EditorDire
   return payload as EditorDirectoryManifest;
 }
 
-function getRelativeEditorPath(fromDirectory: string, targetPath: string): string {
-  const from = fromDirectory ? fromDirectory.split('/') : [];
-  const target = targetPath.split('/');
-  let common = 0;
+function getEditorRouteContext(document: Pick<EditorDocument, 'url' | 'path' | 'assetDirectory'>) {
+  const routeSegments = new URL(document.url, window.location.origin).pathname
+    .split('/')
+    .filter(Boolean);
+  const directoryDepth = document.assetDirectory.split('/').filter(Boolean).length;
+  const fileName = document.path.split('/').pop() ?? '';
+  const isIndexFile = /^index(?:\.[a-z]{2})?\.mdx?$/i.test(fileName);
+  const pageDepth = isIndexFile ? 0 : 1;
+  const prefixLength = Math.max(0, routeSegments.length - directoryDepth - pageDepth);
 
-  while (common < from.length && common < target.length && from[common] === target[common]) {
+  return {
+    routeSegments,
+    routePrefix: routeSegments.slice(0, prefixLength),
+  };
+}
+
+function getRelativeEditorRoutePath(fromRoute: string[], targetRoute: string[], isDirectory: boolean) {
+  let common = 0;
+  while (common < fromRoute.length && common < targetRoute.length && fromRoute[common] === targetRoute[common]) {
     common++;
   }
 
   const relative = [
-    ...from.slice(common).map(() => '..'),
-    ...target.slice(common),
+    ...fromRoute.slice(common).map(() => '..'),
+    ...targetRoute.slice(common),
   ];
-  return relative[0] === '..' ? relative.join('/') : `./${relative.join('/')}`;
+
+  // Keep the current page addressable by a useful filename rather than `./`.
+  if (relative.length === 0 && targetRoute.length > 0) {
+    const currentSlug = targetRoute[targetRoute.length - 1];
+    return `../${currentSlug}${isDirectory ? '/' : ''}`;
+  }
+
+  const path = relative.length === 0
+    ? '.'
+    : relative[0] === '..'
+      ? relative.join('/')
+      : `./${relative.join('/')}`;
+
+  return isDirectory ? `${path}/` : path;
 }
 
-async function getEditorFilesRecursively(currentDirectory: string): Promise<string[]> {
+function getEditorPageRouteSegments(routePrefix: string[], directory: string, file: string) {
+  const pageSegments = [
+    ...(directory ? directory.split('/') : []),
+    file.replace(/\.mdx?$/i, ''),
+  ];
+
+  // Fumadocs serves index pages at their containing directory URL.
+  if (pageSegments[pageSegments.length - 1]?.toLowerCase() === 'index') pageSegments.pop();
+  return [...routePrefix, ...pageSegments];
+}
+
+async function getEditorFilesRecursively(
+  document: Pick<EditorDocument, 'url' | 'path' | 'assetDirectory'>,
+): Promise<string[]> {
+  const currentDirectory = document.assetDirectory;
   const manifests = new Map<string, EditorDirectoryManifest>();
 
   async function visit(directory: string) {
@@ -160,25 +202,42 @@ async function getEditorFilesRecursively(currentDirectory: string): Promise<stri
     ));
   }
 
-  // Start at the docs root so suggestions include every page, not just descendants.
+  // Load the small per-directory manifests once so suggestions cover the whole docs tree.
   await visit('');
 
-  const orderedDirectories = [...manifests.keys()].sort((a, b) => {
-    if (a === currentDirectory) return -1;
-    if (b === currentDirectory) return 1;
-    return a.localeCompare(b);
-  });
-  const suggestions = new Set<string>();
+  const currentManifest = manifests.get(currentDirectory);
+  if (!currentManifest) return [];
 
-  for (const directory of orderedDirectories) {
-    for (const file of manifests.get(directory)!.files) {
-      const name = file.replace(/\.mdx?$/i, '');
-      const targetPath = directory ? `${directory}/${name}` : name;
-      suggestions.add(getRelativeEditorPath(currentDirectory, targetPath));
+  const { routeSegments, routePrefix } = getEditorRouteContext(document);
+  const suggestions: string[] = [];
+  const addDirectory = (directory: string) => {
+    const target = directory ? directory.split('/') : [];
+    suggestions.push(getRelativeEditorRoutePath(routeSegments, [...routePrefix, ...target], true));
+  };
+  const addFile = (directory: string, file: string) => {
+    const target = getEditorPageRouteSegments(routePrefix, directory, file);
+    suggestions.push(getRelativeEditorRoutePath(routeSegments, target, false));
+  };
+
+  // Current-folder entries first: directories, then pages.
+  for (const child of currentManifest.directories) {
+    addDirectory(currentDirectory ? `${currentDirectory}/${child}` : child);
+  }
+  for (const file of currentManifest.files) addFile(currentDirectory, file);
+
+  // Then include the rest of the tree, grouped by directory.
+  const otherDirectories = [...manifests.entries()]
+    .filter(([directory]) => directory !== currentDirectory)
+    .sort(([a], [b]) => a.localeCompare(b));
+
+  for (const [directory, manifest] of otherDirectories) {
+    for (const child of manifest.directories) {
+      addDirectory(directory ? `${directory}/${child}` : child);
     }
+    for (const file of manifest.files) addFile(directory, file);
   }
 
-  return [...suggestions];
+  return [...new Set(suggestions)];
 }
 
 function restoreEditorLocation() {
@@ -379,11 +438,11 @@ function EditorDocumentPage({ document }: { document: EditorDocument }) {
 
     return {
       list: () => {
-        filesPromise ??= getEditorFilesRecursively(document.assetDirectory);
+        filesPromise ??= getEditorFilesRecursively(document);
         return filesPromise;
       },
     };
-  }, [document.assetDirectory]);
+  }, [document]);
 
   const media = useMemo(
     () => ({

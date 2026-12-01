@@ -16,7 +16,7 @@ function getDirectoryManifests() {
     const entries = readdirSync(resolve(docsDirectory, directory), { withFileTypes: true })
       .sort((a, b) => a.name.localeCompare(b.name));
     const files = entries
-      .filter((entry) => entry.isFile() && /\.mdx?$/i.test(entry.name))
+      .filter((entry) => entry.isFile() && /\.mdx?$/i.test(entry.name) && !/\.[a-z]{2}\.mdx?$/.test(entry.name))
       .map((entry) => entry.name);
     const directories: string[] = [];
 
