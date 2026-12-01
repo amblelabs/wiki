@@ -34,6 +34,7 @@ interface EditorDocument {
   frontmatter: string | null;
   sha: string;
   assetDirectory: string;
+  directoryFiles: EditorDirectoryManifest;
   canWrite: boolean;
   login: string;
 }
@@ -44,6 +45,17 @@ interface EditorMetadata {
   title: string;
   description: string;
   assetDirectory: string;
+}
+
+interface EditorDirectoryEntry {
+  name: string;
+  type: 'file' | 'directory';
+  url?: string;
+}
+
+interface EditorDirectoryManifest {
+  directory: string;
+  entries: EditorDirectoryEntry[];
 }
 
 type EditorState =
@@ -89,6 +101,40 @@ function normalizeContentPath(input: string) {
   }
 
   return path;
+}
+
+function isEditorDirectoryEntry(value: unknown): value is EditorDirectoryEntry {
+  if (typeof value !== 'object' || value === null) return false;
+  if (!('name' in value) || typeof value.name !== 'string' || value.name.includes('/')) return false;
+  if (!('type' in value) || (value.type !== 'file' && value.type !== 'directory')) return false;
+  return !('url' in value) || typeof value.url === 'string';
+}
+
+async function getEditorDirectoryManifest(directory: string): Promise<EditorDirectoryManifest> {
+  const encodedDirectory = directory
+    .split('/')
+    .filter(Boolean)
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  const directoryPath = encodedDirectory ? `${encodedDirectory}/` : '';
+  const response = await fetch(`${basePath}/editor-files/${directoryPath}files.json`);
+
+  if (!response.ok) throw new Error('Failed to load the files.json for this directory.');
+
+  const payload: unknown = await response.json();
+  if (
+    typeof payload !== 'object' ||
+    payload === null ||
+    !('directory' in payload) ||
+    payload.directory !== directory ||
+    !('entries' in payload) ||
+    !Array.isArray(payload.entries) ||
+    !payload.entries.every(isEditorDirectoryEntry)
+  ) {
+    throw new Error('The directory files response was invalid.');
+  }
+
+  return payload as EditorDirectoryManifest;
 }
 
 function restoreEditorLocation() {
@@ -237,7 +283,18 @@ function resolveDocumentImage(src: string, document: EditorDocument) {
     );
     const resolvedSource = new URL(src, sourceBase);
     const assetKey = decodeURIComponent(resolvedSource.pathname.replace(/^\/+/, ''));
-    const emittedAssetUrl = editorAssets[assetKey];
+    const directoryPrefix = document.assetDirectory
+      ? `${document.assetDirectory.replace(/^\/+|\/+$/g, '')}/`
+      : '';
+    const localAssetName = assetKey.startsWith(directoryPrefix)
+      ? assetKey.slice(directoryPrefix.length)
+      : '';
+    const localAsset = localAssetName && !localAssetName.includes('/')
+      ? document.directoryFiles.entries.find(
+          (entry) => entry.type === 'file' && entry.name === localAssetName,
+        )
+      : undefined;
+    const emittedAssetUrl = localAsset?.url ?? editorAssets[assetKey];
 
     if (emittedAssetUrl) {
       return `${emittedAssetUrl}${resolvedSource.search}${resolvedSource.hash}`;
@@ -281,6 +338,15 @@ function EditorDocumentPage({ document }: { document: EditorDocument }) {
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [dirty]);
+
+  const files = useMemo(
+    () => ({
+      list: async () => document.directoryFiles.entries
+        .filter((entry) => entry.type === 'file')
+        .map((entry) => `./${entry.name}`),
+    }),
+    [document.directoryFiles],
+  );
 
   const media = useMemo(
     () => ({
@@ -436,6 +502,7 @@ function EditorDocumentPage({ document }: { document: EditorDocument }) {
             setDirty(value !== savedMarkdown || title !== savedTitle || description !== savedDescription);
             setSaveState({ status: 'idle' });
           }}
+          files={files}
           media={media}
         />
       </DocsBody>
@@ -514,7 +581,10 @@ export default function EditorPage({ trees, lang, pathname, params }: EditorPage
           throw new Error(`Signed in as ${session.login || 'your GitHub account'}, but this account cannot read ${session.repository || 'the wiki repository'}.`);
         }
 
-        const file = await getEditorFile(metadata.path);
+        const [file, directoryFiles] = await Promise.all([
+          getEditorFile(metadata.path),
+          getEditorDirectoryManifest(metadata.assetDirectory),
+        ]);
         const parsed = splitFrontmatter(file.content, metadata.title, metadata.description);
         if (!cancelled) {
           setState({
@@ -529,6 +599,7 @@ export default function EditorPage({ trees, lang, pathname, params }: EditorPage
               frontmatter: parsed.frontmatter,
               sha: file.sha,
               assetDirectory: metadata.assetDirectory,
+              directoryFiles,
               canWrite: session.canWrite,
               login: session.login || 'GitHub user',
             },
