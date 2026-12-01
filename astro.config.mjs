@@ -14,6 +14,9 @@ export default defineConfig({
       // extractLinkReferences: true,
     }),
   ],
+  build: {
+    format: 'preserve',
+  },
   experimental: {
     incrementalBuild: true,
     parallelPrerender: true,
