@@ -3,7 +3,7 @@ import { ClientRouter } from "astro:transitions";
 import "@/styles/global.css";
 
 import { cn } from "cn";
-import { ogData } from "@/lib/shared";
+import { type Theme, DEFAULT_THEME, ogData } from "@/lib/shared";
 import { i18n } from "@/lib/i18n";
 
 interface Props {
@@ -17,17 +17,17 @@ const { title, description, image, lang = i18n.defaultLanguage } = Astro.props;
 const htmlLang = lang === "cn" ? "zh-CN" : lang;
 const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
 
-export function getSection(path: string | undefined) {
-    if (!path) return "amble";
+export function getTheme(path: string | undefined): Theme {
+    if (!path) return DEFAULT_THEME;
 
     const [dir] = path.split("/", 1);
-    if (!dir) return "amble";
+    if (!dir) return DEFAULT_THEME;
 
-    return ogData[dir as keyof typeof ogData]?.theme ?? "amble";
+    return ogData[dir as keyof typeof ogData]?.theme ?? DEFAULT_THEME;
 }
 
-const category = Astro.params.category;
-const mode = "theme-" + getSection(category);
+const theme = getTheme(Astro.params.category);
+const mode = `theme-${theme.name}`;
 ---
 
 <html lang={htmlLang} transition:animate="none">
@@ -38,8 +38,9 @@ const mode = "theme-" + getSection(category);
         <title>{title}</title>
         {description && <meta name="description" content={description} />}
         {image && <meta property="og:image" content={image} />}
-        <meta name="twitter:card" content="summary_large_image">
-        <meta name="twitter:image" content={image}>
+        <meta name="theme-color" content={theme.primary} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:image" content={image} />
         <ClientRouter />
         <script
             defer

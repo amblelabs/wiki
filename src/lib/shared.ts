@@ -22,8 +22,20 @@ export const gitConfig = {
 
 const images = import.meta.glob('@/assets/*.{webp,png,jpg,jpeg,avif,gif}', { eager: true });
 
-type Wrapped = { relativePath: string, icon: ImageMetadata, name: string; theme: string; };
-type Category = { icon: string; name: string; theme?: string; };
+export type Theme = {
+  name: string;
+  primary: string;
+  background: string;
+};
+
+export const DEFAULT_THEME: Theme = {
+  name: 'amble',
+  primary: '#ad5602',
+  background: '#452201',
+}
+
+type Wrapped = { relativePath: string, icon: ImageMetadata, name: string; theme: Theme; };
+type Category = { icon: string; name: string; theme?: Theme };
 
 async function magic<T extends Record<string, Category>>(
   obj: T,
@@ -44,7 +56,7 @@ async function magic<T extends Record<string, Category>>(
       relativePath: relativePath,
       icon: imageModule.default,
       name: inp.name,
-      theme: inp.theme ?? 'amble'
+      theme: inp.theme ?? DEFAULT_THEME,
     };
   }
   return out;
@@ -63,22 +75,38 @@ export const ogData = await magic({
   'brightest-day': {
     icon: "ibd.webp",
     name: "In Brightest Day",
-    theme: "brightest-day",
+    theme: {
+      name: "brightest-day",
+      primary: '#02ad19',
+      background: '#01451e',
+    },
   },
   k9: {
     icon: "k9.webp",
     name: "K9",
-    theme: "k9",
+    theme: {
+      name: "k9",
+      primary: '#0210ad',
+      background: '#011745'
+    }
   },
   stargate: {
     icon: "stargate.webp",
     name: "Stargate: Sojourner",
-    theme: "stargate",
+    theme: {
+      name: "stargate",
+      primary: '#7402ad',
+      background: '#310145',
+    }
   },
   'weeping-angels': {
     icon: "wa.webp",
     name: "Weeping Angels",
-    theme: "wa",
+    theme: {
+      name: "wa",
+      primary: '#575757',
+      background: '#242424',
+    }
   },
   common: { icon: "logo.png", name: "AmbleLabs" },
 });

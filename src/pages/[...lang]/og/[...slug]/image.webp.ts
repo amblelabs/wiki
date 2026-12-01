@@ -34,13 +34,14 @@ type OGProps = {
 export const GET: APIRoute<OGProps> = async ({ props }) => {
   const meta = ogData[props.category as keyof typeof ogData] ?? ogData.common;
   const buffer = cache[meta.relativePath] = cache[meta.relativePath] ?? await readFile(meta.relativePath);
+
   return generateOGImage({
     title: props.title,
     description: props.description,
     site: meta.name,
     type: appName,
-    color: '#ad5602',
-    bgColor: '#452201',
+    color: meta.theme.primary,
+    bgColor: meta.theme.background,
     textColor: '#e67300',
     data: buffer,
   });
