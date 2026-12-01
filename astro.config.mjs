@@ -5,7 +5,7 @@ import fumadocs from '@fumadocs/astro';
 
 export default defineConfig({
   site: 'https://wiki.amblelabs.dev',
-  // trailingSlash: 'never',
+  trailingSlash: 'always',
   integrations: [
     fumadocs({
       components: './src/components/mdx.tsx',
