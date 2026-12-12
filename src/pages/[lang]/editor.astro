@@ -23,7 +23,10 @@ const trees = Object.fromEntries(
         ),
     ),
 ) as Record<string, SerializedPageTree>;
-const pathname = Astro.url.pathname.replace(/\/+$/, "") || "/";
+const pathname =
+  Astro.url.pathname
+    .replace(/\/index\.html$/, '/')
+    .replace(/\.html$/, '') || '/';
 ---
 
 <Layout
