@@ -65,6 +65,20 @@ function stableCollectionData(value: unknown): unknown {
 const orderedDocs = [...docsEntries].sort((a, b) => a.id.localeCompare(b.id));
 const orderedMeta = [...metaEntries].sort((a, b) => a.id.localeCompare(b.id));
 
+export const docsCategories = [
+  ...new Set(
+    orderedMeta
+      .filter((entry) => entry.data.root === true)
+      .map((entry) => entry.id.split('/')[0]!)
+      .filter((category) => category !== 'common'),
+  ),
+];
+
+export function getMainCategory(slugs: string[] | undefined) {
+  const category = slugs?.[0];
+  return category && docsCategories.includes(category) ? category : undefined;
+}
+
 // A document's body, frontmatter, and its own last-modified date form its
 // page-specific content key. Use these values instead of the collection
 // entry digest, which can include a repository-wide Git history revision.
@@ -109,6 +123,21 @@ export function getPageCacheKey(pagePath: string, variant = '') {
 
 export function getDocsCollectionCacheKey(variant = '') {
   return hashValue([collectionRevision, variant]);
+}
+
+/** Cache key for a search index scoped to one top-level docs category. */
+export function getCategoryDocsCollectionCacheKey(category: string) {
+  const prefix = `${category}/`;
+
+  return hashValue({
+    category,
+    docs: orderedDocs
+      .filter((entry) => entry.id.startsWith(prefix))
+      .map((entry) => [entry.id, pageContentKeys.get(entry.id)]),
+    meta: orderedMeta
+      .filter((entry) => entry.id === 'meta.json' || entry.id.startsWith(prefix))
+      .map((entry) => [entry.id, stableCollectionData(entry.data)]),
+  });
 }
 
 export const source = loader({

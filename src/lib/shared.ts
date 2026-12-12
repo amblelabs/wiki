@@ -117,13 +117,6 @@ export const ogData = await magic({
   common: { icon: "logo.png", name: "AmbleLabs" },
 });
 
-/** Return a searchable top-level docs category, if the slug belongs to one. */
-export function getMainCategory(slugs: string[] | undefined) {
-  const category = slugs?.[0];
-  if (!category || category === 'common' || !Object.hasOwn(ogData, category)) return undefined;
-  return category;
-}
-
 const getImageUrl = createGetUrl(docsImageRoute, i18n);
 
 export function getPageImageUrl(page: { slugs: string[]; locale?: string }) {
