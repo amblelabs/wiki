@@ -11,6 +11,7 @@ import {
 } from 'fumadocs-ui/layouts/spacious/page';
 import { Provider, type ProviderProps } from '@/components/provider';
 import { baseOptions } from '@/lib/layout.shared';
+import { getLocaleDefinition } from '@/lib/i18n';
 import { DocsFooter } from './footer';
 import { ViewOptionsPopover } from './page-actions';
 
@@ -44,7 +45,7 @@ export function Docs({
   ...props
 }: DocsProps) {
   const data = useFumadocsLoader({ tree });
-  const noticeLang = lang === 'cn' ? 'zh-CN' : lang;
+  const noticeLang = getLocaleDefinition(lang).htmlLang;
 
   return (
     <Provider {...props} category={category} lang={lang}>

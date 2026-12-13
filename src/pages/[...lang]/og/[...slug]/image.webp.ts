@@ -1,6 +1,7 @@
 import type { APIRoute, GetStaticPaths } from 'astro';
 import { getPageContentCacheKey, source } from '@/lib/source';
-import { appName, ogData } from '@/lib/shared';
+import { appName } from '@/lib/shared';
+import { getCategoryOgData } from '@/lib/categories';
 import { generateOGImage } from '@/components/og';
 import { readFile } from 'fs/promises';
 import { i18n } from '@/lib/i18n';
@@ -32,7 +33,7 @@ type OGProps = {
 };
 
 export const GET: APIRoute<OGProps> = async ({ props }) => {
-  const meta = ogData[props.category as keyof typeof ogData] ?? ogData.common;
+  const meta = getCategoryOgData(props.category);
   const buffer = cache[meta.relativePath] = cache[meta.relativePath] ?? await readFile(meta.relativePath);
 
   return generateOGImage({

@@ -1,14 +1,5 @@
-import { i18n } from './i18n';
+import { getLocaleDefinition, i18n } from './i18n';
 import { source } from './source';
-
-const hreflangLocales: Record<string, string> = {
-  en: 'en',
-  cn: 'zh-CN',
-  ru: 'ru',
-  fr: 'fr',
-  uk: 'uk',
-  es: 'es',
-};
 
 type SeoPage = {
   slugs: string[];
@@ -47,7 +38,7 @@ export function getPageSeo(page: SeoPage, site: URL) {
     }
 
     return [{
-      hreflang: hreflangLocales[language],
+      hreflang: getLocaleDefinition(language).hreflang,
       href: new URL(alternate.url, site).href,
     }];
   });

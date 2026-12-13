@@ -1,6 +1,7 @@
 {
   "title": "Ait2",
   "description": "The beginning of a new era...",
-  "icon": "ait2",
-  "root": true
+  "icon": "ait2.png",
+  "root": true,
+  "ogName": "Adventures in Time"
 }

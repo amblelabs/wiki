@@ -1,6 +1,13 @@
 {
   "title": "In Brightest Day (ALPHA)",
   "description": "In Blackest Night!",
-  "icon": "ibd",
-  "root": true
+  "icon": "ibd.webp",
+  "root": true,
+  "ogName": "In Brightest Day",
+  "theme": {
+    "name": "brightest-day",
+    "primary": "#02ad19",
+    "background": "#01451e",
+    "text": "#00e608"
+  }
 }

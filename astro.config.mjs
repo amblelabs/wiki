@@ -1,5 +1,5 @@
 // @ts-check
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
@@ -7,15 +7,17 @@ import tailwindcss from '@tailwindcss/vite';
 import fumadocs from '@fumadocs/astro';
 import sitemap from '@astrojs/sitemap';
 
+const localeConfig = JSON.parse(
+  readFileSync(new URL('./src/config/locales.json', import.meta.url), 'utf8'),
+);
+const localeCodes = Object.keys(localeConfig.languages);
+const locales = Object.fromEntries(
+  localeCodes.map((code) => [code, localeConfig.languages[code].hreflang]),
+);
+const localeSuffix = new RegExp(`^(.*)\\.(${localeCodes.join('|')})$`);
+const defaultHreflang = locales[localeConfig.defaultLanguage];
+
 const docsRoot = fileURLToPath(new URL('./content/docs/', import.meta.url));
-const locales = {
-  en: 'en',
-  cn: 'zh-CN',
-  ru: 'ru',
-  fr: 'fr',
-  uk: 'uk',
-  es: 'es',
-};
 const docsPagePaths = new Set();
 
 function encodeSlug(slug) {
@@ -36,13 +38,13 @@ function collectDocsPagePaths(directory = docsRoot) {
 
     const parts = relative(docsRoot, filePath).split(sep);
     const fileName = parts.pop().slice(0, -'.mdx'.length);
-    const localeMatch = /^(.*)\.(en|cn|ru|fr|uk|es)$/.exec(fileName);
-    const locale = localeMatch?.[2] ?? 'en';
+    const localeMatch = localeSuffix.exec(fileName);
+    const locale = localeMatch?.[2] ?? localeConfig.defaultLanguage;
     const pageName = localeMatch?.[1] ?? fileName;
     const folderSlugs = parts.filter((part) => !/^\(.+\)$/.test(part));
     const slugs = pageName === 'index' ? folderSlugs : [...folderSlugs, pageName];
 
-    if (locale !== 'en') slugs.unshift(locale);
+    if (locale !== localeConfig.defaultLanguage) slugs.unshift(locale);
 
     const pathname = `/${slugs.map(encodeSlug).join('/')}`;
     docsPagePaths.add(pathname.replace(/\/+$/, '') || '/');
@@ -69,11 +71,11 @@ export default defineConfig({
     sitemap({
       filter: isIndexableDocsPage,
       i18n: {
-        defaultLocale: 'en',
+        defaultLocale: localeConfig.defaultLanguage,
         locales,
       },
       serialize(item) {
-        const defaultAlternate = item.links?.find((link) => link.lang === 'en');
+        const defaultAlternate = item.links?.find((link) => link.lang === defaultHreflang);
         if (!defaultAlternate) return item;
 
         return {

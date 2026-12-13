@@ -1,6 +1,12 @@
 {
   "title": "Weeping Angels",
   "description": "Dont blink",
-  "icon": "wa",
-  "root": true
+  "icon": "wa.webp",
+  "root": true,
+  "theme": {
+    "name": "wa",
+    "primary": "#575757",
+    "background": "#242424",
+    "text": "#737373"
+  }
 }

@@ -1,6 +1,12 @@
 {
   "title": "K9",
   "description": "A better dog",
-  "icon": "k9",
-  "root": true
+  "icon": "k9.webp",
+  "root": true,
+  "theme": {
+    "name": "k9",
+    "primary": "#0210ad",
+    "background": "#011745",
+    "text": "#0000e6"
+  }
 }

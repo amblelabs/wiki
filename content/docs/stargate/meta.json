@@ -1,6 +1,13 @@
 {
   "title": "Stargate (WIP)",
   "description": "it's not a door to heaven, it's a stargate.",
-  "icon": "stargate",
-  "root": true
+  "icon": "stargate.webp",
+  "root": true,
+  "ogName": "Stargate: Sojourner",
+  "theme": {
+    "name": "stargate",
+    "primary": "#7402ad",
+    "background": "#310145",
+    "text": "#a100e6"
+  }
 }

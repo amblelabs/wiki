@@ -4,25 +4,12 @@ import { llms, loader } from 'fumadocs-core/source';
 import { toFumadocsSource } from '@fumadocs/astro/source';
 import { docsRoute, normalizeRootMarkdownUrl } from './shared';
 import { i18n } from './i18n';
+import { getContentIcon } from './categories';
+
+export { docsCategories, getMainCategory } from './categories';
 
 import { icons as lucideIcons } from 'lucide-react';
 import { createElement } from 'react';
-
-import Icon_AIT from "@/assets/ait.webp";
-import Icon_AIT2 from "@/assets/ait2.png";
-import Icon_IBD from "@/assets/ibd.webp";
-import Icon_K9 from "@/assets/k9.webp";
-import Icon_Stargate from "@/assets/stargate.webp";
-import Icon_WA from "@/assets/wa.webp";
-
-const customIcons = {
-  ait: Icon_AIT,
-  ait2: Icon_AIT2,
-  k9: Icon_K9,
-  ibd: Icon_IBD,
-  stargate: Icon_Stargate,
-  wa: Icon_WA,
-};
 
 const basePath = import.meta.env.BASE_URL.replace(/\/+$/, '');
 
@@ -64,20 +51,6 @@ function stableCollectionData(value: unknown): unknown {
 
 const orderedDocs = [...docsEntries].sort((a, b) => a.id.localeCompare(b.id));
 const orderedMeta = [...metaEntries].sort((a, b) => a.id.localeCompare(b.id));
-
-export const docsCategories = [
-  ...new Set(
-    orderedMeta
-      .filter((entry) => entry.data.root === true)
-      .map((entry) => entry.id.split('/')[0]!)
-      .filter((category) => category !== 'common'),
-  ),
-];
-
-export function getMainCategory(slugs: string[] | undefined) {
-  const category = slugs?.[0];
-  return category && docsCategories.includes(category) ? category : undefined;
-}
 
 // A document's body, frontmatter, and its own last-modified date form its
 // page-specific content key. Use these values instead of the collection
@@ -154,11 +127,10 @@ export const source = loader({
   icon(icon) {
     if (!icon) return;
 
-    if (icon in customIcons) {
-      const src = customIcons[icon as keyof typeof customIcons];
-
+    const image = getContentIcon(icon);
+    if (image) {
       return createElement("img", {
-        ...src,
+        ...image,
         className: "rounded-md"
       });
     }

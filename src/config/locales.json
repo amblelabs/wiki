@@ -1,0 +1,41 @@
+{
+  "defaultLanguage": "en",
+  "languages": {
+    "en": {
+      "displayName": "English",
+      "htmlLang": "en",
+      "hreflang": "en",
+      "openGraphLocale": "en_US"
+    },
+    "cn": {
+      "displayName": "Chinese",
+      "htmlLang": "zh-CN",
+      "hreflang": "zh-CN",
+      "openGraphLocale": "zh_CN"
+    },
+    "ru": {
+      "displayName": "Russian",
+      "htmlLang": "ru",
+      "hreflang": "ru",
+      "openGraphLocale": "ru_RU"
+    },
+    "fr": {
+      "displayName": "French",
+      "htmlLang": "fr",
+      "hreflang": "fr",
+      "openGraphLocale": "fr_FR"
+    },
+    "uk": {
+      "displayName": "Ukrainian",
+      "htmlLang": "uk",
+      "hreflang": "uk",
+      "openGraphLocale": "uk_UA"
+    },
+    "es": {
+      "displayName": "Spanish",
+      "htmlLang": "es",
+      "hreflang": "es",
+      "openGraphLocale": "es_ES"
+    }
+  }
+}

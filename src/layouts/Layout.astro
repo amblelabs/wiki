@@ -3,8 +3,8 @@ import { ClientRouter } from "astro:transitions";
 import "@/styles/global.css";
 
 import { cn } from "cn";
-import { type Theme, DEFAULT_THEME, ogData } from "@/lib/shared";
-import { i18n } from "@/lib/i18n";
+import { getCategoryTheme } from "@/lib/categories";
+import { getLocaleDefinition, i18n } from "@/lib/i18n";
 
 interface Props {
     title: string;
@@ -28,7 +28,8 @@ const {
     canonicalUrl: canonicalUrlProp,
     alternates = [],
 } = Astro.props;
-const htmlLang = lang === "cn" ? "zh-CN" : lang;
+const locale = getLocaleDefinition(lang);
+const htmlLang = locale.htmlLang;
 const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
 const siteUrl = Astro.site ?? Astro.url;
 const normalizedPath = Astro.url.pathname
@@ -36,23 +37,11 @@ const normalizedPath = Astro.url.pathname
     .replace(/\.html$/, "");
 const canonicalUrl = canonicalUrlProp ?? new URL(normalizedPath, siteUrl).href;
 const absoluteImage = image ? new URL(image, siteUrl).href : undefined;
-const openGraphLocale = ({
-    en: "en_US",
-    cn: "zh_CN",
-    ru: "ru_RU",
-    fr: "fr_FR",
-    uk: "uk_UA",
-    es: "es_ES",
-} as Record<string, string>)[lang] ?? lang;
-const defaultAlternate = alternates.find((alternate) => alternate.hreflang === i18n.defaultLanguage);
+const openGraphLocale = locale.openGraphLocale;
+const defaultHreflang = getLocaleDefinition(i18n.defaultLanguage).hreflang;
+const defaultAlternate = alternates.find((alternate) => alternate.hreflang === defaultHreflang);
 
-export function getTheme(category: string | undefined): Theme {
-    if (!category) return DEFAULT_THEME;
-
-    return ogData[category as keyof typeof ogData]?.theme ?? DEFAULT_THEME;
-}
-
-const theme = getTheme(category);
+const theme = getCategoryTheme(category);
 const mode = `theme-${theme.name}`;
 ---
 
