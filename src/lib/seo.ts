@@ -57,21 +57,3 @@ export function getPageSeo(page: SeoPage, site: URL) {
     alternates,
   };
 }
-
-/** Pages that should be in the sitemap: English originals and real translations. */
-export function getIndexablePages() {
-  const pages: ReturnType<typeof source.getPages> = [];
-
-  for (const language of i18n.languages) {
-    for (const page of source.getPages(language)) {
-      if (language !== i18n.defaultLanguage) {
-        const defaultPage = source.getPage(page.slugs, i18n.defaultLanguage);
-        if (defaultPage && page.absolutePath === defaultPage.absolutePath) continue;
-      }
-
-      pages.push(page);
-    }
-  }
-
-  return pages;
-}

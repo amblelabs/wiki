@@ -1,7 +1,60 @@
 // @ts-check
+import { readdirSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import fumadocs from '@fumadocs/astro';
+import sitemap from '@astrojs/sitemap';
+
+const docsRoot = fileURLToPath(new URL('./content/docs/', import.meta.url));
+const locales = {
+  en: 'en',
+  cn: 'zh-CN',
+  ru: 'ru',
+  fr: 'fr',
+  uk: 'uk',
+  es: 'es',
+};
+const docsPagePaths = new Set();
+
+function encodeSlug(slug) {
+  return encodeURI(slug).replace(/[#?]/g, (character) => encodeURIComponent(character));
+}
+
+// Only include real MDX files. Astro's i18n fallback routes are also discovered
+// by the sitemap integration, but they are duplicate pages, not translations.
+function collectDocsPagePaths(directory = docsRoot) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const filePath = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      collectDocsPagePaths(filePath);
+      continue;
+    }
+
+    if (!entry.isFile() || !entry.name.endsWith('.mdx')) continue;
+
+    const parts = relative(docsRoot, filePath).split(sep);
+    const fileName = parts.pop().slice(0, -'.mdx'.length);
+    const localeMatch = /^(.*)\.(en|cn|ru|fr|uk|es)$/.exec(fileName);
+    const locale = localeMatch?.[2] ?? 'en';
+    const pageName = localeMatch?.[1] ?? fileName;
+    const folderSlugs = parts.filter((part) => !/^\(.+\)$/.test(part));
+    const slugs = pageName === 'index' ? folderSlugs : [...folderSlugs, pageName];
+
+    if (locale !== 'en') slugs.unshift(locale);
+
+    const pathname = `/${slugs.map(encodeSlug).join('/')}`;
+    docsPagePaths.add(pathname.replace(/\/+$/, '') || '/');
+  }
+}
+
+collectDocsPagePaths();
+
+function isIndexableDocsPage(page) {
+  const pathname = new URL(page).pathname.replace(/\/+$/, '') || '/';
+  return docsPagePaths.has(pathname);
+}
 
 export default defineConfig({
   site: 'https://wiki.amblelabs.dev',
@@ -12,6 +65,25 @@ export default defineConfig({
       includeProcessedMarkdown: true,
       lastModified: true,
       // extractLinkReferences: true,
+    }),
+    sitemap({
+      filter: isIndexableDocsPage,
+      i18n: {
+        defaultLocale: 'en',
+        locales,
+      },
+      serialize(item) {
+        const defaultAlternate = item.links?.find((link) => link.lang === 'en');
+        if (!defaultAlternate) return item;
+
+        return {
+          ...item,
+          links: [
+            ...(item.links ?? []),
+            { lang: 'x-default', url: defaultAlternate.url },
+          ],
+        };
+      },
     }),
   ],
   build:{
