@@ -7,13 +7,18 @@ import sitemap from '@astrojs/sitemap';
 
 export default defineConfig({
   site: 'https://wiki.amblelabs.dev',
-  trailingSlash: 'always',
-  integrations: [fumadocs({
-    components: './src/components/mdx.tsx',
-    includeProcessedMarkdown: true,
-    lastModified: true,
-    // extractLinkReferences: true,
-  }), sitemap()],
+  trailingSlash: 'never',
+  integrations: [
+    fumadocs({
+      components: './src/components/mdx.tsx',
+      includeProcessedMarkdown: true,
+      lastModified: true,
+      // extractLinkReferences: true,
+    }), sitemap()
+  ],
+  build:{
+    format: 'file',
+  },
   experimental: {
     incrementalBuild: true,
     parallelPrerender: true,

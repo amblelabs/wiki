@@ -2,8 +2,12 @@
 import Layout from '@/layouts/Layout.astro';
 import { NotFound } from '@/components/home';
 import { i18n } from '@/lib/i18n';
+const pathname =
+  Astro.url.pathname
+    .replace(/\/index\.html$/, '/')
+    .replace(/\.html$/, '') || '/';
 ---
 
 <Layout title="Not Found" lang={i18n.defaultLanguage}>
-  <NotFound client:load lang={i18n.defaultLanguage} pathname={Astro.url.pathname} params={Astro.params} />
+  <NotFound client:load lang={i18n.defaultLanguage} pathname={pathname} params={Astro.params} />
 </Layout>
