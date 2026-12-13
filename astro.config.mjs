@@ -3,8 +3,6 @@ import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import fumadocs from '@fumadocs/astro';
 
-import sitemap from '@astrojs/sitemap';
-
 export default defineConfig({
   site: 'https://wiki.amblelabs.dev',
   trailingSlash: 'never',
@@ -14,7 +12,7 @@ export default defineConfig({
       includeProcessedMarkdown: true,
       lastModified: true,
       // extractLinkReferences: true,
-    }), sitemap()
+    }),
   ],
   build:{
     format: 'file',
