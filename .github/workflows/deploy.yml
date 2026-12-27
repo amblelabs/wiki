@@ -54,7 +54,9 @@ jobs:
         # run: pnpm run types:check
 
       - name: Build static site
-        run: pnpm run build
+        run: |
+            pnpm run sync:data
+            pnpm run build
 
       # Keep the custom hostname in the Pages artifact on production deployments.
       - name: Preserve custom domain
