@@ -42,7 +42,7 @@ function buildGrid({ pattern, keyMap, grid, ingredients }: CraftingRecipeProps):
 
 export function CraftingRecipe(props: CraftingRecipeProps) {
   const slots = buildGrid(props);
-  const title = props.title ?? (props.shapeless ? 'Crafting (Shapeless)' : 'Crafting');
+  const title = props.title ?? (props.shapeless ? 'Crafting (Shapeless)' : 'Crafting Table');
 
   return (
     <div className="mc-gui not-prose my-4">
