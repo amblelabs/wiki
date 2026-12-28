@@ -11,6 +11,7 @@ export interface ItemDefinition {
   rarity?: ItemRarity;
   modName?: string;
   lore?: string[];
+  renderScale?: number;
 }
 
 export interface CountRange {

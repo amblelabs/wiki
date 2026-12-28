@@ -102,6 +102,7 @@
 .mc-slot--lg .mc-slot-img {
   width: 40px;
   height: 40px;
+  padding: 2.5px;
 }
 
 .mc-slot-img--smooth {
@@ -125,6 +126,8 @@
 }
 
 .mc-slot-img--smooth {
+  box-sizing: border-box;
+  padding: 2px;
   object-fit: contain;
   object-position: center;
   image-rendering: auto;

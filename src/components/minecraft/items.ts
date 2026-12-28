@@ -24,6 +24,10 @@ const GENERATED = generatedItems as unknown as Record<string, GeneratedItemRecor
 
 /** Only add wiki-specific overrides here (links, pre-rendered Blockbench icons, extra lore) */
 export const ITEM_OVERRIDES: Record<string, Partial<ItemDefinition>> = {
+  'minecraft:chest': {
+    render: 'chest',
+    renderScale: 1,
+  },
   'ait:artron_fluid_link': {
     href: '/ait/item/components#artron-fluid-link',
   },
@@ -34,7 +38,7 @@ export const ITEM_OVERRIDES: Record<string, Partial<ItemDefinition>> = {
     href: '/ait/item/zeiton',
   },
   'ait:sonic_screwdriver': {
-    render:'ait/items/sonic_screwdriver'
+    render:'sonic_screwdriver'
   }
 };
 
@@ -65,5 +69,6 @@ export function getItemDef(id: string): ItemDefinition {
     href: override?.href ?? (namespace === 'minecraft' ? `https://minecraft.wiki/w/${fallbackName.replace(/ /g, '_')}` : undefined),
     modName: override?.modName ?? (namespace === 'minecraft' ? undefined : namespace.toUpperCase()),
     lore: override?.lore,
+    renderScale: override?.renderScale,
   };
 }

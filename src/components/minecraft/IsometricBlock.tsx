@@ -506,7 +506,7 @@ function UvFace({
 function getElementsFitTransform(
   elements: DimetricElement[],
   proj: (x: number, y: number, z: number) => readonly [number, number],
-  maxUpscale = 5
+  maxUpscale = 1
 ): string | undefined {
   let minX = Infinity;
   let minY = Infinity;
@@ -533,8 +533,8 @@ function getElementsFitTransform(
   const h = maxY - minY;
   if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return undefined;
 
-  const target = 90;
-  const scale = Math.min(maxUpscale, Math.min(target / w, target / h));
+  const target = FIT_HEIGHT; // 92, matching full 16×16×16 cubes
+  const scale = Math.min(maxUpscale, target / w, target / h);
   const cx = (minX + maxX) / 2;
   const cy = (minY + maxY) / 2;
 

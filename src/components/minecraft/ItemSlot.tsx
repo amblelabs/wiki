@@ -90,6 +90,7 @@ export function ItemSlot({ input, size = 'md', placeholder, locale: localeProp }
             src={imgSrc}
             alt={displayName}
             className={`mc-slot-img ${isSmoothRender ? 'mc-slot-img--smooth' : ''}`}
+            style={def.renderScale ? { transform: `scale(${def.renderScale})` } : undefined}
             loading="lazy"
           />
         )}
