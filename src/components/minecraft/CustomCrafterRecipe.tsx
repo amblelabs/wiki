@@ -42,11 +42,11 @@ export function CustomCrafterRecipe({
       const firstId = Array.isArray(s.item) ? s.item[0] : s.item;
       const name = getItemDef(firstId).name;
       const range = s.count as { min: number; max: number };
-      return `${range.min}–${range.max} ${name}`;
+      return `${range.min}-${range.max} ${name}`;
     });
 
   return (
-    <div className="mc-gui not-prose my-4">
+    <div className="mc-gui not-prose my-4 not-prose">
       <div className="mc-gui-header">
         <span>{stationName}</span>
         {rangeSummaries.length > 0 && (

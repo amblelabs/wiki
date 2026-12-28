@@ -20,7 +20,7 @@ interface GeneratedItemRecord {
   properties?: ItemProperties;
 }
 
-const GENERATED = generatedItems as Record<string, GeneratedItemRecord>;
+const GENERATED = generatedItems as unknown as Record<string, GeneratedItemRecord>;
 
 /** Only add wiki-specific overrides here (links, pre-rendered Blockbench icons, extra lore) */
 export const ITEM_OVERRIDES: Record<string, Partial<ItemDefinition>> = {
@@ -28,12 +28,14 @@ export const ITEM_OVERRIDES: Record<string, Partial<ItemDefinition>> = {
     href: '/ait/item/components#artron-fluid-link',
   },
   'ait:fabricator': {
-    render: 'fabricator',
     href: '/ait/block/fabricator',
   },
   'ait:zeiton_shard': {
     href: '/ait/item/zeiton',
   },
+  'ait:sonic_screwdriver': {
+    render:'ait/items/sonic_screwdriver'
+  }
 };
 
 export function splitId(id: string): [string, string] {

@@ -13,6 +13,7 @@ import { GreedCalc } from "./greed-calc";
 import { Meteors } from "./meteors";
 import { Recipe } from './minecraft/Recipe';
 import { RecipeLocaleProvider } from './minecraft/RecipeLocaleContext';
+import { STATIC_RENDERS } from './minecraft/renders';
 
 import { ContentProvider } from '@/components/provider';
 
@@ -34,10 +35,11 @@ export function getMDXComponents(components?: MDXComponents) {
 
 export function MDXWrapper(props: any) {
   const { children, lang = 'en', pathname = '/', params = {}, renders = {}, ...bodyProps } = props;
+  const mergedRenders = { ...STATIC_RENDERS, ...renders };
 
   return (
     <ContentProvider lang={lang} pathname={pathname} params={params}>
-      <RecipeLocaleProvider locale={lang} renders={renders}>
+      <RecipeLocaleProvider locale={lang} renders={mergedRenders}>
         <DocsBody {...bodyProps}>
           <Lightbox selector="main img:not(.mc-slot-img)">{children}</Lightbox>
         </DocsBody>

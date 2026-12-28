@@ -126,59 +126,336 @@ function FaceFilter({ id, shade, tint }: { id: string; shade: number; tint?: str
   );
 }
 
-function sortElementsBackToFront(elements: DimetricElement[]): DimetricElement[] {
-  const n = elements.length;
-  if (n <= 1) return elements;
+type FaceDir = 'east' | 'up' | 'north';
+
+interface Box3D {
+  x1: number;
+  y1: number;
+  z1: number;
+  x2: number;
+  y2: number;
+  z2: number;
+}
+
+interface Rect2D {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+interface RawFace {
+  elementIndex: number;
+  element: DimetricElement;
+  dir: FaceDir;
+  face: DimetricFace;
+  bounds: Box3D;
+  cutsA: number[]; // east: Y, up: X, north: X
+  cutsB: number[]; // east: Z, up: Z, north: Y
+}
+
+interface SortedFaceQuad {
+  key: string;
+  elementIndex: number;
+  element: DimetricElement;
+  dir: FaceDir;
+  face: DimetricFace;
+  bounds: Box3D;
+  corners: [number, number, number][];
+  isClipped: boolean;
+}
+
+const EPS = 1e-4;
+const MAX_CUTS_PER_AXIS = 16;
+
+const overlaps = (a1: number, a2: number, b1: number, b2: number) =>
+  a1 < b2 - EPS && b1 < a2 - EPS;
+
+const strictlyInside = (val: number, lo: number, hi: number) =>
+  val > lo + EPS && val < hi - EPS;
+
+function pushUniqueCut(list: number[], value: number) {
+  if (list.length >= MAX_CUTS_PER_AXIS) return;
+  for (let i = 0; i < list.length; i++) {
+    if (Math.abs(list[i] - value) <= EPS) return;
+  }
+  list.push(value);
+}
+
+function buildIntervals(lo: number, hi: number, cuts: number[]): [number, number][] {
+  if (cuts.length === 0) return [[lo, hi]];
+  const sorted = cuts.slice().sort((a, b) => a - b);
+  const pts = [lo, ...sorted, hi];
+  const out: [number, number][] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    if (pts[i + 1] - pts[i] > EPS) out.push([pts[i], pts[i + 1]]);
+  }
+  return out;
+}
+
+function faceCorners(dir: FaceDir, b: Box3D): [number, number, number][] {
+  if (dir === 'east') {
+    return [
+      [b.x1, b.y1, b.z1],
+      [b.x1, b.y2, b.z1],
+      [b.x1, b.y2, b.z2],
+      [b.x1, b.y1, b.z2],
+    ];
+  }
+  if (dir === 'up') {
+    return [
+      [b.x1, b.y1, b.z1],
+      [b.x2, b.y1, b.z1],
+      [b.x2, b.y1, b.z2],
+      [b.x1, b.y1, b.z2],
+    ];
+  }
+  return [
+    [b.x1, b.y1, b.z1],
+    [b.x2, b.y1, b.z1],
+    [b.x2, b.y2, b.z1],
+    [b.x1, b.y2, b.z1],
+  ];
+}
+
+/** True if `a` sits strictly behind `b` along at least one axis from the (+X, +Y, -Z) camera */
+function faceBehind(a: Box3D, b: Box3D): boolean {
+  const bx = a.x2 <= b.x1 + EPS && a.x1 < b.x2 - EPS;
+  const by = a.y2 <= b.y1 + EPS && a.y1 < b.y2 - EPS;
+  const bz = a.z1 >= b.z2 - EPS && a.z2 > b.z1 + EPS;
+  return bx || by || bz;
+}
+
+function rectsOverlap(a: Rect2D, b: Rect2D): boolean {
+  return (
+    a.minX < b.maxX - EPS &&
+    b.minX < a.maxX - EPS &&
+    a.minY < b.maxY - EPS &&
+    b.minY < a.maxY - EPS
+  );
+}
+
+function faceDepth(b: Box3D): number {
+  return b.x1 + b.x2 + (b.y1 + b.y2) + (32 - b.z1 - b.z2);
+}
+
+function buildSortedFaces(
+  elements: DimetricElement[],
+  project: (x: number, y: number, z: number) => readonly [number, number]
+): SortedFaceQuad[] {
+  const rawFaces: RawFace[] = [];
+
+  // 1. Extract the 3 visible faces per element
+  for (let i = 0; i < elements.length; i++) {
+    const el = elements[i];
+    const x1 = Math.min(el.from[0], el.to[0]);
+    const x2 = Math.max(el.from[0], el.to[0]);
+    const y1 = Math.min(el.from[1], el.to[1]);
+    const y2 = Math.max(el.from[1], el.to[1]);
+    const z1 = Math.min(el.from[2], el.to[2]);
+    const z2 = Math.max(el.from[2], el.to[2]);
+
+    if (el.faces.east && y2 - y1 > EPS && z2 - z1 > EPS) {
+      rawFaces.push({
+        elementIndex: i,
+        element: el,
+        dir: 'east',
+        face: el.faces.east,
+        bounds: { x1: x2, x2, y1, y2, z1, z2 },
+        cutsA: [],
+        cutsB: [],
+      });
+    }
+    if (el.faces.up && x2 - x1 > EPS && z2 - z1 > EPS) {
+      rawFaces.push({
+        elementIndex: i,
+        element: el,
+        dir: 'up',
+        face: el.faces.up,
+        bounds: { x1, x2, y1: y2, y2, z1, z2 },
+        cutsA: [],
+        cutsB: [],
+      });
+    }
+    if (el.faces.north && x2 - x1 > EPS && y2 - y1 > EPS) {
+      rawFaces.push({
+        elementIndex: i,
+        element: el,
+        dir: 'north',
+        face: el.faces.north,
+        bounds: { x1, x2, y1, y2, z1, z2: z1 },
+        cutsA: [],
+        cutsB: [],
+      });
+    }
+  }
+
+  // 2. Collect orthogonal intersection lines between crossing faces
+  const rank = (d: FaceDir) => (d === 'east' ? 0 : d === 'up' ? 1 : 2);
+
+  for (let i = 0; i < rawFaces.length; i++) {
+    for (let j = i + 1; j < rawFaces.length; j++) {
+      const a = rawFaces[i];
+      const b = rawFaces[j];
+      if (a.dir === b.dir) continue;
+
+      const first = rank(a.dir) < rank(b.dir) ? a : b;
+      const second = rank(a.dir) < rank(b.dir) ? b : a;
+      const fb = first.bounds;
+      const sb = second.bounds;
+
+      if (first.dir === 'east' && second.dir === 'up') {
+        if (
+          overlaps(fb.z1, fb.z2, sb.z1, sb.z2) &&
+          strictlyInside(sb.y1, fb.y1, fb.y2) &&
+          strictlyInside(fb.x1, sb.x1, sb.x2)
+        ) {
+          pushUniqueCut(first.cutsA, sb.y1); // cut east along Y
+          pushUniqueCut(second.cutsA, fb.x1); // cut up along X
+        }
+      } else if (first.dir === 'east' && second.dir === 'north') {
+        if (
+          overlaps(fb.y1, fb.y2, sb.y1, sb.y2) &&
+          strictlyInside(sb.z1, fb.z1, fb.z2) &&
+          strictlyInside(fb.x1, sb.x1, sb.x2)
+        ) {
+          pushUniqueCut(first.cutsB, sb.z1); // cut east along Z
+          pushUniqueCut(second.cutsA, fb.x1); // cut north along X
+        }
+      } else if (first.dir === 'up' && second.dir === 'north') {
+        if (
+          overlaps(fb.x1, fb.x2, sb.x1, sb.x2) &&
+          strictlyInside(sb.z1, fb.z1, fb.z2) &&
+          strictlyInside(fb.y1, sb.y1, sb.y2)
+        ) {
+          pushUniqueCut(first.cutsB, sb.z1); // cut up along Z
+          pushUniqueCut(second.cutsB, fb.y1); // cut north along Y
+        }
+      }
+    }
+  }
+
+  // 3. Subdivide only faces that were actually cut
+  const quads: SortedFaceQuad[] = [];
+  const screenRects: Rect2D[] = [];
+
+  for (let i = 0; i < rawFaces.length; i++) {
+    const rf = rawFaces[i];
+    const b = rf.bounds;
+    const isClipped = rf.cutsA.length > 0 || rf.cutsB.length > 0;
+
+    const rangeA =
+      rf.dir === 'east'
+        ? buildIntervals(b.y1, b.y2, rf.cutsA)
+        : buildIntervals(b.x1, b.x2, rf.cutsA);
+    const rangeB =
+      rf.dir === 'north'
+        ? buildIntervals(b.y1, b.y2, rf.cutsB)
+        : buildIntervals(b.z1, b.z2, rf.cutsB);
+
+    let subIdx = 0;
+    for (let ai = 0; ai < rangeA.length; ai++) {
+      for (let bi = 0; bi < rangeB.length; bi++) {
+        const [a1, a2] = rangeA[ai];
+        const [b1, b2] = rangeB[bi];
+        const sub: Box3D =
+          rf.dir === 'east'
+            ? { x1: b.x1, x2: b.x1, y1: a1, y2: a2, z1: b1, z2: b2 }
+            : rf.dir === 'up'
+              ? { x1: a1, x2: a2, y1: b.y1, y2: b.y1, z1: b1, z2: b2 }
+              : { x1: a1, x2: a2, y1: b1, y2: b2, z1: b.z1, z2: b.z1 };
+
+        const corners = faceCorners(rf.dir, sub);
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (let c = 0; c < 4; c++) {
+          const [px, py] = project(corners[c][0], corners[c][1], corners[c][2]);
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+        }
+
+        quads.push({
+          key: `${rf.elementIndex}-${rf.dir}-${subIdx++}`,
+          elementIndex: rf.elementIndex,
+          element: rf.element,
+          dir: rf.dir,
+          face: rf.face,
+          bounds: sub,
+          corners,
+          isClipped,
+        });
+        screenRects.push({ minX, minY, maxX, maxY });
+      }
+    }
+  }
+
+  // 4. Topological back-to-front sort limited to screen-overlapping pairs
+  const n = quads.length;
+  if (n <= 1) return quads;
 
   const after: number[][] = Array.from({ length: n }, () => []);
   const indeg = new Array<number>(n).fill(0);
 
   for (let i = 0; i < n; i++) {
-    const a = elements[i];
-    for (let j = 0; j < n; j++) {
-      if (i === j) continue;
-      const b = elements[j];
-      const aBehindB = a.to[0] <= b.from[0] || a.to[1] <= b.from[1] || a.from[2] >= b.to[2];
-      if (aBehindB) {
+    for (let j = i + 1; j < n; j++) {
+      if (!rectsOverlap(screenRects[i], screenRects[j])) continue;
+      const ab = faceBehind(quads[i].bounds, quads[j].bounds);
+      const ba = faceBehind(quads[j].bounds, quads[i].bounds);
+
+      if (ab && !ba) {
         after[i].push(j);
         indeg[j]++;
+      } else if (ba && !ab) {
+        after[j].push(i);
+        indeg[i]++;
       }
     }
   }
 
-  const depth = (e: DimetricElement) =>
-    e.from[0] + e.to[0] + (e.from[1] + e.to[1]) + (32 - e.from[2] - e.to[2]);
+  const compare = (i: number, j: number) =>
+    faceDepth(quads[i].bounds) - faceDepth(quads[j].bounds) ||
+    quads[i].elementIndex - quads[j].elementIndex ||
+    i - j;
 
-  const queue = elements
-    .map((_, i) => i)
-    .filter((i) => indeg[i] === 0)
-    .sort((a, b) => depth(elements[a]) - depth(elements[b]));
+  const queue: number[] = [];
+  for (let i = 0; i < n; i++) {
+    if (indeg[i] === 0) queue.push(i);
+  }
+  queue.sort(compare);
 
-  const order: DimetricElement[] = [];
+  const ordered: SortedFaceQuad[] = [];
   const visited = new Set<number>();
 
   while (queue.length > 0) {
     const cur = queue.shift()!;
     if (visited.has(cur)) continue;
     visited.add(cur);
-    order.push(elements[cur]);
+    ordered.push(quads[cur]);
 
-    for (const next of after[cur]) {
+    for (let k = 0; k < after[cur].length; k++) {
+      const next = after[cur][k];
       indeg[next]--;
       if (indeg[next] === 0) {
         queue.push(next);
-        queue.sort((a, b) => depth(elements[a]) - depth(elements[b]));
+        queue.sort(compare);
       }
     }
   }
 
-  if (order.length < n) {
-    elements.forEach((el, i) => {
-      if (!visited.has(i)) order.push(el);
-    });
+  if (ordered.length < n) {
+    const rest: number[] = [];
+    for (let i = 0; i < n; i++) {
+      if (!visited.has(i)) rest.push(i);
+    }
+    rest.sort(compare);
+    for (let i = 0; i < rest.length; i++) ordered.push(quads[rest[i]]);
   }
 
-  return order;
+  return ordered;
 }
 
 function UvFace({
@@ -226,6 +503,44 @@ function UvFace({
   );
 }
 
+function getElementsFitTransform(
+  elements: DimetricElement[],
+  proj: (x: number, y: number, z: number) => readonly [number, number],
+  maxUpscale = 5
+): string | undefined {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  for (const el of elements) {
+    const [x1, y1, z1] = el.from;
+    const [x2, y2, z2] = el.to;
+    for (const x of [x1, x2]) {
+      for (const y of [y1, y2]) {
+        for (const z of [z1, z2]) {
+          const [px, py] = proj(x, y, z);
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+        }
+      }
+    }
+  }
+
+  const w = maxX - minX;
+  const h = maxY - minY;
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return undefined;
+
+  const target = 90;
+  const scale = Math.min(maxUpscale, Math.min(target / w, target / h));
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+
+  return `translate(50 50) scale(${scale}) translate(${-cx} ${-cy})`;
+}
+
 export function DimetricBlock({
   projection = 'dimetric',
   shape = 'cube',
@@ -246,7 +561,7 @@ export function DimetricBlock({
   alt = 'Minecraft block',
   className,
 }: IsometricBlockProps) {
-  const uid = useId().replace(/:/g, '');
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const { A, B, topY, UX, UY, VY, hexClipPath } = PROJECTIONS[projection];
 
   const proj = (x: number, y: number, z: number) => {
@@ -278,6 +593,62 @@ export function DimetricBlock({
   // Slight overlap hides subpixel seams on opaque cubes; disabled on translucent glass
   const seam = translucent ? 1 : 1.014;
 
+  const hasElements = Boolean(elements && elements.length > 0);
+  const sortedFaces = hasElements ? buildSortedFaces(elements!, proj) : [];
+
+  const renderElementFace = (q: SortedFaceQuad) => {
+    const el = q.element;
+    const x1 = Math.min(el.from[0], el.to[0]);
+    const x2 = Math.max(el.from[0], el.to[0]);
+    const y1 = Math.min(el.from[1], el.to[1]);
+    const y2 = Math.max(el.from[1], el.to[1]);
+    const z1 = Math.min(el.from[2], el.to[2]);
+    const z2 = Math.max(el.from[2], el.to[2]);
+    const wX = x2 - x1;
+    const hY = y2 - y1;
+    const dZ = z2 - z1;
+
+    if (q.dir === 'up') {
+      const [upX, upY] = proj(x1, y2, z1);
+      return (
+        <UvFace
+          clipId={`${uid}-${q.key}`}
+          transform={`matrix(${-UX * seam} ${UY * seam} ${-UX * seam} ${-UY * seam} ${upX} ${upY})`}
+          width={wX}
+          height={dZ}
+          face={q.face}
+          filterId={q.face.tinted && resolvedTopTint ? topFilterId : undefined}
+        />
+      );
+    }
+
+    if (q.dir === 'east') {
+      const [eastX, eastY] = proj(x2, y2, z2);
+      return (
+        <UvFace
+          clipId={`${uid}-${q.key}`}
+          transform={`matrix(${UX * seam} ${UY * seam} 0 ${VY} ${eastX} ${eastY})`}
+          width={dZ}
+          height={hY}
+          face={q.face}
+          filterId={q.face.tinted && resolvedLeftTint ? leftFilterId : leftShadeId}
+        />
+      );
+    }
+
+    const [northX, northY] = proj(x2, y2, z1);
+    return (
+      <UvFace
+        clipId={`${uid}-${q.key}`}
+        transform={`matrix(${UX} ${-UY} 0 ${VY} ${northX} ${northY})`}
+        width={wX}
+        height={hY}
+        face={q.face}
+        filterId={q.face.tinted && resolvedRightTint ? rightFilterId : rightShadeId}
+      />
+    );
+  };
+
   return (
     <svg
       width={size}
@@ -297,74 +668,43 @@ export function DimetricBlock({
         <clipPath id={clipId}>
           <path d={hexClipPath} />
         </clipPath>
+        <clipPath id={stripClipId}>
+          <rect x="0" y="0" width="2" height="16" />
+        </clipPath>
 
-        {/* Crops the 2px center rim (columns 7–8) from Minecraft's 16×16 *_pane_top.png */}
-        {shape === 'pane' && (
-          <clipPath id={stripClipId}>
-            <rect x="0" y="0" width="2" height="16" />
-          </clipPath>
-        )}
-
-        {resolvedTopTint && <FaceFilter id={topFilterId} shade={1.0} tint={resolvedTopTint} />}
+        {resolvedTopTint && <FaceFilter id={topFilterId} shade={1} tint={resolvedTopTint} />}
         <FaceFilter id={leftFilterId} shade={0.8} tint={resolvedLeftTint} />
         <FaceFilter id={rightFilterId} shade={0.6} tint={resolvedRightTint} />
         <FaceFilter id={leftShadeId} shade={0.8} />
         <FaceFilter id={rightShadeId} shade={0.6} />
+
+        {sortedFaces
+          .filter((q) => q.isClipped)
+          .map((q) => (
+            <clipPath key={q.key} id={`${uid}-cut-${q.key}`}>
+              <polygon
+                points={q.corners
+                  .map(([x, y, z]) => {
+                    const [px, py] = proj(x, y, z);
+                    return `${px.toFixed(3)},${py.toFixed(3)}`;
+                  })
+                  .join(' ')}
+                shapeRendering="crispEdges"
+              />
+            </clipPath>
+          ))}
       </defs>
 
-      {elements && elements.length > 0 ? (
-        <g>
-          {sortElementsBackToFront(elements).map((el, idx) => {
-            const [x1, y1, z1] = el.from;
-            const [x2, y2, z2] = el.to;
-            const wX = x2 - x1;
-            const hY = y2 - y1;
-            const dZ = z2 - z1;
-
-            const [upX, upY] = proj(x1, y2, z1);
-            const [eastX, eastY] = proj(x2, y2, z2);
-            const [northX, northY] = proj(x2, y2, z1);
-
-            return (
-              <g key={idx}>
-                {/* Up (+Y, 100% shade) */}
-                {el.faces.up && (
-                  <UvFace
-                    clipId={`${uid}-e${idx}-up`}
-                    transform={`matrix(${-UX * seam} ${UY * seam} ${-UX * seam} ${-UY * seam} ${upX} ${upY})`}
-                    width={wX}
-                    height={dZ}
-                    face={el.faces.up}
-                    filterId={el.faces.up.tinted && resolvedTopTint ? topFilterId : undefined}
-                  />
-                )}
-
-                {/* East (+X, front-left, 80% shade) */}
-                {el.faces.east && (
-                  <UvFace
-                    clipId={`${uid}-e${idx}-east`}
-                    transform={`matrix(${UX * seam} ${UY * seam} 0 ${VY} ${eastX} ${eastY})`}
-                    width={dZ}
-                    height={hY}
-                    face={el.faces.east}
-                    filterId={el.faces.east.tinted && resolvedLeftTint ? leftFilterId : leftShadeId}
-                  />
-                )}
-
-                {/* North (-Z, front-right, 60% shade) */}
-                {el.faces.north && (
-                  <UvFace
-                    clipId={`${uid}-e${idx}-north`}
-                    transform={`matrix(${UX} ${-UY} 0 ${VY} ${northX} ${northY})`}
-                    width={wX}
-                    height={hY}
-                    face={el.faces.north}
-                    filterId={el.faces.north.tinted && resolvedRightTint ? rightFilterId : rightShadeId}
-                  />
-                )}
-              </g>
-            );
-          })}
+      {hasElements ? (
+        <g transform={getElementsFitTransform(elements!, proj)}>
+          {sortedFaces.map((q) => (
+            <g
+              key={q.key}
+              clipPath={q.isClipped ? `url(#${uid}-cut-${q.key})` : undefined}
+            >
+              {renderElementFace(q)}
+            </g>
+          ))}
         </g>
       ) : shape === 'pane' ? (
         <g>

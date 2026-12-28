@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { getTranslatedItemName } from './lang';
 import { getItemDef } from './items';
+import { resolveRender } from './renders';
 import { IsometricBlock } from './IsometricBlock';
 import { localizeHref } from './localize';
 import { isCountRange, normalizeSlot, type SlotInput } from './types';
@@ -42,19 +43,24 @@ export function ItemSlot({ input, size = 'md', placeholder, locale: localeProp }
   const def = activeId ? getItemDef(activeId) : null;
   const displayName = def ? (getTranslatedItemName(def.id, activeLocale) ?? def.name) : '';
 
-  const optimizedRenderUrl = def?.render ? renders[def.render] : undefined;
+  const optimizedRenderUrl = def
+      ? resolveRender(def.id, def.render, renders)
+      : undefined;
+  
   const imgSrc = optimizedRenderUrl ?? def?.texture;
   const isSmoothRender = Boolean(optimizedRenderUrl);
+  const blockSize = size === 'lg' ? 40 : 32;
 
   const isRange = spec ? isCountRange(spec.count) : false;
-  const rangeText =
+  const rangeNode =
     spec && isCountRange(spec.count)
-      ? spec.count.min === spec.count.max
-        ? `${spec.count.min}`
-        : `${spec.count.min}-${spec.count.max}`
-      : null;
-
-  const countLabel = rangeText ?? (typeof spec?.count === 'number' && spec.count > 1 ? String(spec.count) : null);
+        ? spec.count.min === spec.count.max
+          ? `${spec.count.min}`
+          : `${spec.count.min}-${spec.count.max}`
+        : null;
+  
+    const countNode =
+      rangeNode ?? (typeof spec?.count === 'number' && spec.count > 1 ? String(spec.count) : null);
 
   const slotClass = [
     'mc-slot',
@@ -76,24 +82,24 @@ export function ItemSlot({ input, size = 'md', placeholder, locale: localeProp }
   const isExternal = resolvedHref ? /^(https?:)?\/\//.test(resolvedHref) : false;
 
   const content = (
-    <>
-      {def.block ? (
-        <IsometricBlock {...def.block} size={32} alt={displayName} />
-      ) : (
-        <img
-          src={imgSrc}
-          alt={displayName}
-          className={`mc-slot-img ${isSmoothRender ? 'mc-slot-img--smooth' : ''}`}
-          loading="lazy"
-        />
-      )}
-      {countLabel && (
-        <span className={`mc-slot-count ${isRange ? 'mc-slot-count--range' : ''}`}>
-          {countLabel}
-        </span>
-      )}
-    </>
-  );
+      <>
+        {!optimizedRenderUrl && def.block ? (
+          <IsometricBlock {...def.block} size={blockSize} alt={displayName} />
+        ) : (
+          <img
+            src={imgSrc}
+            alt={displayName}
+            className={`mc-slot-img ${isSmoothRender ? 'mc-slot-img--smooth' : ''}`}
+            loading="lazy"
+          />
+        )}
+        {countNode && (
+          <span className={`mc-slot-count ${isRange ? 'mc-slot-count--range' : ''}`}>
+            {countNode}
+          </span>
+        )}
+      </>
+    );
 
   return (
       <div
