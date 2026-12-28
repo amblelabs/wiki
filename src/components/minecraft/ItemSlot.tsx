@@ -133,7 +133,7 @@ export function ItemSlot({ input, size = 'md', placeholder, locale: localeProp }
 
           {spec && isCountRange(spec.count) && (
             <div className="mc-tooltip-range">
-              Accepts {spec.count.min}–{spec.count.max} items
+              Accepts {spec.count.min}-{spec.count.max} items
             </div>
           )}
 
