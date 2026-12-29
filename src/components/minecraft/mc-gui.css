@@ -1,0 +1,240 @@
+.mc-gui {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background-color: #c6c6c6;
+  border: 2px solid #000000;
+  box-shadow:
+    inset 3px 3px 0 #ffffff,
+    inset -3px -3px 0 #555555;
+  color: #3f3f3f;
+  font-family: 'minecraftia';
+  user-select: none;
+  image-rendering: pixelated;
+  line-height: 1.2;
+}
+
+.mc-gui-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #404040;
+  margin-bottom: -2px;
+}
+
+.mc-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background-color: #8b8b8b;
+  border-top: 2px solid #373737;
+  border-left: 2px solid #373737;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.mc-slot--lg {
+  width: 52px;
+  height: 52px;
+}
+
+.mc-slot--variable {
+  background-color: #7d8392;
+  outline: 1px dashed rgba(255, 255, 255, 0.35);
+  outline-offset: -3px;
+}
+
+.mc-slot-inner,
+.mc-slot-inner:hover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  text-decoration: none !important;
+  border-bottom: none !important;
+}
+
+.mc-slot-count {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  z-index: 2;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 2px 2px 0 #3f3f3f;
+  pointer-events: none;
+}
+
+.mc-slot-count--range {
+  color: #ffff55;
+  font-size: 11px;
+  letter-spacing: -0.02em;
+  text-shadow: 1px 1px 0 #383838;
+}
+
+.mc-slot-img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  object-fit: cover;
+  object-position: top center;
+  image-rendering: pixelated;
+}
+
+.mc-slot--lg .mc-slot-img {
+  width: 40px;
+  height: 40px;
+  padding: 2.5px;
+}
+
+.mc-slot-img--smooth {
+  object-fit: contain;
+  object-position: center;
+  image-rendering: auto;
+}
+
+.mc-slot-inner svg {
+  display: block;
+  flex-shrink: 0;
+  margin: 0 !important;
+}
+
+.mc-slot:hover .mc-slot-inner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: rgba(255, 255, 255, 0.32);
+  pointer-events: none;
+}
+
+.mc-slot-img--smooth {
+  box-sizing: border-box;
+  padding: 2px;
+  object-fit: contain;
+  object-position: center;
+  image-rendering: auto;
+}
+
+/* Minecraft Hover Tooltip */
+.mc-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  min-width: max-content;
+  max-width: 240px;
+  padding: 5px 8px;
+  background: rgba(16, 0, 16, 0.95);
+  border: 2px solid #2b025d;
+  outline: 2px solid #100010;
+  box-shadow: inset 0 0 0 1px #5000ff88;
+  color: #ffffff;
+  font-size: 12px;
+  text-align: left;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.mc-tooltip-title {
+  font-weight: 700;
+  text-shadow: 1px 1px 0 #3f3f3f;
+}
+
+.mc-rarity-common { color: #ffffff; }
+.mc-rarity-uncommon { color: #ffff55; }
+.mc-rarity-rare { color: #55ffff; }
+.mc-rarity-epic { color: #ff55ff; }
+
+.mc-tooltip-range {
+  color: #55ff55;
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.mc-tooltip-lore {
+  color: #aaaaaa;
+  font-size: 11px;
+  margin-top: 2px;
+  white-space: normal;
+}
+
+.mc-tooltip-mod {
+  color: #5555ff;
+  font-style: italic;
+  font-size: 11px;
+  margin-top: 3px;
+}
+
+/* Metadata pills underneath GUI */
+.mc-gui-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  color: #3f3f3f;
+  padding-top: 4px;
+  border-top: 1px solid #9e9e9e;
+}
+
+.mc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  background: #b0b0b0;
+  border-top: 1px solid #555555;
+  border-left: 1px solid #555555;
+  border-right: 1px solid #ffffff;
+  border-bottom: 1px solid #ffffff;
+  font-weight: 600;
+}
+
+/* Tab bar for RecipeViewer */
+.mc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: -2px;
+  padding-left: 4px;
+}
+
+.mc-tab {
+  padding: 5px 10px;
+  font-family: ui-monospace, 'Cascadia Mono', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #404040;
+  background: #9f9f9f;
+  border: 2px solid #000000;
+  border-bottom: none;
+  box-shadow: inset 2px 2px 0 #c6c6c6;
+  cursor: pointer;
+}
+
+.mc-tab[data-active='true'] {
+  background: #c6c6c6;
+  color: #1f1f1f;
+  box-shadow: inset 2px 2px 0 #ffffff;
+  position: relative;
+  z-index: 2;
+  padding-bottom: 7px;
+}

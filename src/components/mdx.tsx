@@ -11,6 +11,10 @@ import { Lightbox } from "./astro-lightbox";
 
 import { GreedCalc } from "./greed-calc";
 import { Meteors } from "./meteors";
+import { Recipe } from './minecraft/Recipe';
+import { RecipeLocaleProvider } from './minecraft/RecipeLocaleContext';
+import { STATIC_RENDERS } from './minecraft/renders';
+
 import { ContentProvider } from '@/components/provider';
 
 export function getMDXComponents(components?: MDXComponents) {
@@ -24,18 +28,22 @@ export function getMDXComponents(components?: MDXComponents) {
     Accordions,
     GreedCalc,
     Meteors,
+    Recipe,
     ...components,
   } satisfies MDXComponents;
 }
 
 export function MDXWrapper(props: any) {
-  const { children, lang = 'en', pathname = '/', params = {}, ...bodyProps } = props;
+  const { children, lang = 'en', pathname = '/', params = {}, renders = {}, ...bodyProps } = props;
+  const mergedRenders = { ...STATIC_RENDERS, ...renders };
 
   return (
     <ContentProvider lang={lang} pathname={pathname} params={params}>
-      <DocsBody {...bodyProps}>
-        <Lightbox selector="main img">{children}</Lightbox>
-      </DocsBody>
+      <RecipeLocaleProvider locale={lang} renders={mergedRenders}>
+        <DocsBody {...bodyProps}>
+          <Lightbox selector="main img:not(.mc-slot-img)">{children}</Lightbox>
+        </DocsBody>
+      </RecipeLocaleProvider>
     </ContentProvider>
   );
 }

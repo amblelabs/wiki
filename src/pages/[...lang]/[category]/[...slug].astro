@@ -11,6 +11,9 @@ import {
     gitConfig,
 } from "@/lib/shared";
 import { i18n } from "@/lib/i18n";
+import { getOptimizedRenders } from '@/lib/render-assets';
+
+const renders = await getOptimizedRenders();
 
 export const prerender = true;
 
@@ -86,6 +89,7 @@ const pageTree = await source.serializePageTree(source.getPageTree(lang));
             components={{
                 img: Image,
             }}
+            renders={renders}
         />
     </Docs>
 </Layout>

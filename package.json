@@ -12,7 +12,8 @@
     "types:check": "astro sync && tsc --noEmit",
     "astro": "astro",
     "lint": "biome check",
-    "format": "biome format --write"
+    "format": "biome format --write",
+    "sync:data": "node scripts/sync-mod-data.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.10",
@@ -44,6 +45,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "jszip": "^3.10.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2"
   }
