@@ -1,6 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import JSZip from 'jszip';
+import {
+  needsCustomRender,
+  renderModelToPngBuffer,
+} from './render-mc-model.mjs';
 
 if (process.env.SKIP_MOD_SYNC === '1') {
   console.log('[sync-mod-data] SKIP_MOD_SYNC=1 — skipping JAR download & extraction.');
@@ -135,15 +139,22 @@ async function getModrinthJar(slug) {
 // --- Model Chain Resolver (now preserves inherited elements[]) ---
 
 function resolveModel(modelKey, allModels, depth = 0) {
-  if (depth > 12) return { parents: [], textures: {}, elements: null };
+  if (depth > 12) return { parents: [], textures: {}, elements: null, display: {}, gui_light: 'side' };
   const raw = allModels.get(modelKey);
-  if (!raw) return { parents: [], textures: {}, elements: null };
+  if (!raw) return { parents: [], textures: {}, elements: null, display: {}, gui_light: 'side' };
 
-  let base = { parents: [], textures: {}, elements: null };
+  let base = { parents: [], textures: {}, elements: null, display: {}, gui_light: 'side' };
   if (raw.parent) {
     const parentId = normalizeId(raw.parent);
     base = resolveModel(parentId, allModels, depth + 1);
     base.parents = [parentId, ...base.parents];
+  }
+
+  const display = { ...base.display };
+  if (raw.display) {
+    for (const [slot, transform] of Object.entries(raw.display)) {
+      display[slot] = transform;
+    }
   }
 
   return {
@@ -151,6 +162,8 @@ function resolveModel(modelKey, allModels, depth = 0) {
     textures: { ...base.textures, ...(raw.textures ?? {}) },
     // Child elements override parent elements (standard Minecraft behavior)
     elements: raw.elements ?? base.elements,
+    display,
+    gui_light: raw.gui_light ?? base.gui_light,
   };
 }
 
@@ -264,6 +277,15 @@ function buildVisualFromModel(itemId, allModels, availableTextures) {
 
   // 3. Real model geometry (slabs, stairs, carpets, buttons, walls, custom Blockbench cubes)
   if (Array.isArray(elements) && elements.length > 0) {
+    if (needsCustomRender(resolved)) {
+      return {
+        kind: 'item',
+        customModel: true,
+        renderModel: resolved,
+        texRefs: [],
+      };
+    }
+
     const { elements: extracted, texRefs, hasRotations } = extractDimetricElements(elements, textures);
     if (extracted.length > 0) {
       return {
@@ -549,28 +571,76 @@ async function main() {
     }
   }
 
-  // Build generated items registry & collect required textures
-  const generatedItems = {};
-  const neededTextures = new Set();
-
-  for (const itemId of referencedItems) {
-    const visual = buildVisualFromModel(itemId, allModels, textureFiles);
-    const props = customProps[itemId];
-
-    if (visual?.texRefs) {
-      visual.texRefs.forEach((ref) => neededTextures.add(ref));
-    }
-
-    generatedItems[itemId] = {
-      id: itemId,
-      kind: visual?.kind ?? 'item',
-      ...(visual?.texture ? { texture: visual.texture } : {}),
-      ...(visual?.block ? { block: visual.block } : {}),
-      ...(visual?.customModel ? { customModel: true } : {}),
-      ...(tagsByItem[itemId]?.length ? { tags: tagsByItem[itemId] } : {}),
-      ...(props ? { properties: props } : {}),
+  const zipsModFirst = [...allZips].reverse();
+    const loadTextureFromZips = async (ns, texPath) => {
+      const zipFile =
+        textureFiles.get(`${ns}:${texPath}`) ??
+        zipsModFirst.map((z) => z.zip.file(`assets/${ns}/textures/${texPath}.png`)).find(Boolean);
+      if (!zipFile) return null;
+  
+      const pngBuffer = await zipFile.async('nodebuffer');
+      let animated = false;
+      const metaPath = `assets/${ns}/textures/${texPath}.png.mcmeta`;
+      for (const { zip } of zipsModFirst) {
+        const metaFile = zip.file(metaPath);
+        if (metaFile) {
+          try {
+            animated = Boolean(JSON.parse(await metaFile.async('string'))?.animation);
+          } catch {}
+          break;
+        }
+      }
+      return { pngBuffer, animated };
     };
-  }
+  
+    // Clear stale auto-renders before regenerating
+    const rendersOutDir = path.join(CONFIG.texturesOutDir, 'renders');
+    fs.rmSync(rendersOutDir, { recursive: true, force: true });
+  
+    // Build generated items registry & collect required textures
+    const generatedItems = {};
+    const neededTextures = new Set();
+    let renderCount = 0;
+  
+    for (const itemId of referencedItems) {
+      const visual = buildVisualFromModel(itemId, allModels, textureFiles);
+      const props = customProps[itemId];
+  
+      if (visual?.texRefs) {
+        visual.texRefs.forEach((ref) => neededTextures.add(ref));
+      }
+  
+      let renderedTextureUrl;
+      if (visual?.renderModel) {
+        const [ns, p] = splitId(itemId);
+        const pngBuffer = await renderModelToPngBuffer(visual.renderModel, {
+          loadTexture: loadTextureFromZips,
+          size: 160,
+          supersample: 2,
+          autoFit: false, // change to true if tiny models like backup_circuit look too small
+          defaultNamespace: ns,
+        });
+        const outPath = path.join(rendersOutDir, ns, `${p}.png`);
+        ensureDir(path.dirname(outPath));
+        fs.writeFileSync(outPath, pngBuffer);
+        renderedTextureUrl = `/textures/renders/${ns}/${p}.png`;
+        renderCount += 1;
+      }
+  
+      generatedItems[itemId] = {
+        id: itemId,
+        kind: visual?.kind ?? 'item',
+        ...(renderedTextureUrl
+          ? { texture: renderedTextureUrl }
+          : visual?.texture
+            ? { texture: visual.texture }
+            : {}),
+        ...(visual?.block ? { block: visual.block } : {}),
+        ...(visual?.customModel ? { customModel: true } : {}),
+        ...(tagsByItem[itemId]?.length ? { tags: tagsByItem[itemId] } : {}),
+        ...(props ? { properties: props } : {}),
+      };
+    }
 
   // Keep only lang entries relevant to referenced items/blocks/tooltips (keeps bundle small)
   const filteredLang = {};
@@ -620,7 +690,7 @@ async function main() {
   }
 
   console.log(
-    `[sync] Done: ${extractedRecipes.length} recipes, ${Object.keys(generatedItems).length} items, ` +
+    `[sync] Done: ${extractedRecipes.length} recipes, ${Object.keys(generatedItems).length} items, ${renderCount} renders` +
       `${Object.keys(filteredLang).length} locales, ${texCount} textures.`
   );
 
