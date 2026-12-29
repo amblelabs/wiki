@@ -2,6 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import JSZip from 'jszip';
 
+if (process.env.SKIP_MOD_SYNC === '1') {
+  console.log('[sync-mod-data] SKIP_MOD_SYNC=1 — skipping JAR download & extraction.');
+  process.exit(0);
+}
+
 const CONFIG = {
   mcVersion: process.env.MC_VERSION ?? '1.20.1',
   /** Wiki languages to also pull from Mojang's vanilla asset index (lowercase MC lang codes) */

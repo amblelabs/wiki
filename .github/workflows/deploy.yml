@@ -37,8 +37,23 @@ jobs:
           version: 10
           cache: true
 
+      - name: Restore extracted Minecraft & mod assets
+        id: mod-assets
+        uses: actions/cache@v5
+        with:
+          path: |
+            src/data/generated
+            public/textures
+          key: mod-assets-${{ runner.os }}-${{ hashFiles('scripts/sync-mod-data.mjs') }}
+
       - name: Install dependencies
+        env:
+          SKIP_MOD_SYNC: '1'
         run: pnpm install --frozen-lockfile
+
+      - name: Sync Minecraft & mod assets
+        if: steps.mod-assets.outputs.cache-hit != 'true'
+        run: node scripts/sync-mod-data.mjs
 
       # Astro stores its incremental-build manifest and reusable page output here.
       # Restore this AFTER installing dependencies and BEFORE running Astro.
@@ -54,9 +69,9 @@ jobs:
         # run: pnpm run types:check
 
       - name: Build static site
-        run: |
-            pnpm run sync:data
-            pnpm run build
+        env:
+          SKIP_MOD_SYNC: '1'
+        run: pnpm run build
 
       # Keep the custom hostname in the Pages artifact on production deployments.
       - name: Preserve custom domain
