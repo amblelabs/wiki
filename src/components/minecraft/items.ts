@@ -26,7 +26,7 @@ const GENERATED = generatedItems as unknown as Record<string, GeneratedItemRecor
 export const ITEM_OVERRIDES: Record<string, Partial<ItemDefinition>> = {
   'minecraft:chest': {
     render: 'chest',
-    renderScale: 1,
+    renderScale: 1.27,
   },
   'ait:artron_fluid_link': {
     href: '/ait/item/components#artron-fluid-link',
