@@ -51,9 +51,18 @@ jobs:
           SKIP_MOD_SYNC: '1'
         run: pnpm install --frozen-lockfile
 
+      # Restore downloaded JARs AFTER pnpm install so pnpm doesn't wipe node_modules/.cache
+      - name: Restore Minecraft & mod JAR cache
+        uses: actions/cache@v5
+        with:
+          path: node_modules/.cache/mc-wiki
+          key: mc-jar-cache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            mc-jar-cache-${{ runner.os }}-
+
+      # Always runs so renderer changes, new mod releases, and recipe edits are never stale
       - name: Sync Minecraft & mod assets
-        if: steps.mod-assets.outputs.cache-hit != 'true'
-        run: node scripts/sync-mod-data.mjs
+        run: pnpm run sync:data
 
       # Astro stores its incremental-build manifest and reusable page output here.
       # Restore this AFTER installing dependencies and BEFORE running Astro.
